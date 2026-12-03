@@ -14,6 +14,7 @@
   li.current { background: #2a3550; }
   ul { padding: 0; }
   small { display: block; color: #aaa; }
+  .add { display: block; text-align: center; padding: 12px; border-radius: 24px; background: #8ab4f8; color: #102a4c; font-weight: bold; cursor: pointer; }
   [hidden] { display: none; }
 </style>
 </head>
@@ -29,6 +30,10 @@
   <section id="room" hidden>
     <p id="who"></p>
     <p><small id="guests"></small></p>
+    <label class="add">Ajouter un morceau
+      <input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" hidden>
+    </label>
+    <p id="upload" role="status"></p>
     <h2>Playlist</h2>
     <ul id="tracks"></ul>
   </section>
@@ -100,6 +105,40 @@ async function refresh() {
   }
   setTimeout(refresh, 2000);
 }
+
+const results = {
+  ADDED: "Ajouté à la playlist.",
+  NOT_AUDIO: "Ce fichier n'est pas un audio lisible (mp3, m4a, aac, flac, ogg, opus, wav).",
+  TOO_BIG: "Fichier trop gros (100 Mo maximum).",
+  FULL: "Plus de place sur le téléphone de l'hôte.",
+  LIMIT: "Tu as atteint la limite de 30 morceaux.",
+  FAILED: "L'envoi a échoué, réessaie."
+};
+
+// One song at a time, with its progress.
+$("file").addEventListener("change", () => {
+  const file = $("file").files[0];
+  if (!file) return;
+  if (file.size > 100 * 1024 * 1024) {
+    $("upload").textContent = results.TOO_BIG;
+    return;
+  }
+  const request = new XMLHttpRequest();
+  const done = text => { $("upload").textContent = text; $("file").disabled = false; $("file").value = ""; };
+  request.open("POST", "/api/upload?" + new URLSearchParams({ code, token, name: file.name }));
+  request.upload.onprogress = event => {
+    if (event.lengthComputable) $("upload").textContent = "Envoi… " + Math.round(100 * event.loaded / event.total) + " %";
+  };
+  request.onload = () => {
+    let result;
+    try { result = JSON.parse(request.responseText).result; } catch (e) {}
+    done(results[result] || results.FAILED);
+  };
+  request.onerror = () => done(results.FAILED);
+  $("file").disabled = true;
+  $("upload").textContent = "Envoi…";
+  request.send(file);
+});
 
 $("join").addEventListener("submit", async event => {
   event.preventDefault();

@@ -4,9 +4,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.ServiceConnection
 import android.content.pm.ServiceInfo
+import android.media.MediaMetadataRetriever
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
@@ -19,7 +22,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.MainActivity
-import code.name.monkey.retromusic.helper.MusicPlayerRemote
+import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.MusicService
+import java.io.File
 import java.io.IOException
 
 /** The Jam in progress, if any. */
@@ -59,15 +64,104 @@ class JamService : Service() {
     private var wifiLock: WifiManager.WifiLock? = null
     private val handler = Handler(Looper.getMainLooper())
 
+    // Own link to the player: the screens may be closed while guests keep sending songs.
+    private var player: MusicService? = null
+    private var bound = false
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+            player = (binder as MusicService.MusicBinder).service
+        }
+
+        override fun onServiceDisconnected(name: ComponentName) {
+            player = null
+        }
+    }
+
     // The player may only be read on the main thread: copy what the server needs.
     private val watchPlayer = object : Runnable {
         override fun run() {
-            Jam.session?.apply {
-                currentId = MusicPlayerRemote.currentSong.id
-                playing = MusicPlayerRemote.isPlaying
+            val session = Jam.session
+            val music = player
+            if (session != null && music != null) {
+                session.tracks = music.playingQueue.map {
+                    JamTrack(
+                        it.id, it.title, it.artistName, it.duration,
+                        session.owners[it.id] ?: session.hostName
+                    )
+                }
+                session.currentIndex = music.position
+                session.playing = music.isPlaying
             }
             handler.postDelayed(this, 1000)
         }
+    }
+
+    private val songsDirectory by lazy { File(cacheDir, "jam") }
+
+    /** Called on a server thread with a complete file. */
+    private fun addGuestSong(session: JamSession, file: File, name: String, guest: String): Boolean {
+        val song = readSong(file, name, guest) ?: return false
+        handler.post {
+            val music = player
+            if (Jam.session !== session || music == null) {
+                file.delete()
+                return@post
+            }
+            session.owners[song.id] = guest
+            if (music.playingQueue.isEmpty()) {
+                music.openQueue(listOf(song), 0, false)
+            } else {
+                val next = (music.position + 1).coerceIn(0, music.playingQueue.size)
+                val upcoming = music.playingQueue.drop(next).map { session.owners[it.id] }
+                music.addSong(next + JamSongs.insertionIndex(upcoming, guest), song)
+            }
+        }
+        return true
+    }
+
+    /** Null if the file is not an audio file that can be read. */
+    private fun readSong(file: File, name: String, guest: String): Song? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.path)
+            fun read(key: Int) = retriever.extractMetadata(key)?.trim()?.ifEmpty { null }
+            val duration = read(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            val audio = read(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null
+            val video = read(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) != null
+            if (duration == null || duration <= 0 || !audio || video) return null
+            Song(
+                id = JamSongs.newId(),
+                title = read(MediaMetadataRetriever.METADATA_KEY_TITLE)
+                    ?: name.substringBeforeLast('.'),
+                trackNumber = 0,
+                year = 0,
+                duration = duration,
+                data = file.path,
+                dateModified = System.currentTimeMillis() / 1000,
+                albumId = -1,
+                albumName = read(MediaMetadataRetriever.METADATA_KEY_ALBUM).orEmpty(),
+                artistId = -1,
+                artistName = read(MediaMetadataRetriever.METADATA_KEY_ARTIST) ?: guest,
+                composer = null,
+                albumArtist = null,
+            )
+        } catch (e: RuntimeException) {
+            null
+        } finally {
+            retriever.release()
+        }
+    }
+
+    /** Guest songs only last as long as their Jam: out of the queue, then off the disk. */
+    private fun forgetGuestSongs() {
+        player?.let { music ->
+            val songs = music.playingQueue.filter { it.isJamGuestSong }
+            if (songs.isNotEmpty()) {
+                if (music.currentSong.isJamGuestSong) music.pause()
+                music.removeSongs(songs)
+            }
+        }
+        songsDirectory.deleteRecursively()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -81,6 +175,13 @@ class JamService : Service() {
             return START_NOT_STICKY
         }
         server?.stop()
+        if (!bound) {
+            // Files of a Jam that ended abruptly.
+            songsDirectory.deleteRecursively()
+            bound = bindService(
+                Intent(this, MusicService::class.java), connection, Context.BIND_AUTO_CREATE
+            )
+        }
         server = listen(session)
         Jam.port = server?.listeningPort ?: 0
         if (server == null) {
@@ -98,7 +199,11 @@ class JamService : Service() {
         // A stable port when possible, any free one otherwise.
         for (port in intArrayOf(PREFERRED_PORT, 0)) {
             try {
-                return JamServer(port, session, page).apply { start() }
+                val inbox = JamInbox(songsDirectory) { file, name, guest ->
+                    addGuestSong(session, file, name, guest)
+                }
+                // Generous read timeout: songs are big and party Wi-Fi is slow.
+                return JamServer(port, session, page, inbox).apply { start(30_000) }
             } catch (e: IOException) {
                 e.printStackTrace()
             }
@@ -151,6 +256,8 @@ class JamService : Service() {
         server = null
         wakeLock?.takeIf { it.isHeld }?.release()
         wifiLock?.takeIf { it.isHeld }?.release()
+        forgetGuestSongs()
+        if (bound) unbindService(connection)
         super.onDestroy()
     }
 

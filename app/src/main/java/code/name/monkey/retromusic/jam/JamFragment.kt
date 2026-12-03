@@ -15,7 +15,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.FragmentJamBinding
-import code.name.monkey.retromusic.extensions.accentColor
 import code.name.monkey.retromusic.db.toSongs
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.dip
@@ -49,8 +48,6 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
         shownLink = null
         mainActivity.setSupportActionBar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
-        binding.startEmpty.accentColor()
-        binding.stop.accentColor()
         binding.startEmpty.setOnClickListener { start(emptyList()) }
         binding.startFromPlaylist.setOnClickListener { choosePlaylist() }
         binding.share.setOnClickListener { share() }
@@ -91,10 +88,14 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
 
     private fun start(songs: List<Song>) {
         val host = userName?.trim().orEmpty().ifEmpty { getString(R.string.jam_host) }
-        val tracks = songs.map { JamTrack(it.id, it.title, it.artistName, it.duration, host) }
-        // Ready to play, but the host decides when the music starts.
-        if (songs.isNotEmpty()) MusicPlayerRemote.openQueue(songs, 0, false)
-        Jam.start(requireContext(), JamSession(host, tracks))
+        // The player queue is the Jam playlist. The host decides when the music starts.
+        if (songs.isEmpty()) {
+            MusicPlayerRemote.pauseSong()
+            MusicPlayerRemote.clearQueue()
+        } else {
+            MusicPlayerRemote.openQueue(songs, 0, false)
+        }
+        Jam.start(requireContext(), JamSession(host))
         render()
     }
 
@@ -164,12 +165,13 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
             if (guests.isEmpty()) getString(R.string.jam_no_guest) else guests.joinToString(", ")
 
         val tracks = session.tracks
-        val current = MusicPlayerRemote.currentSong.id
+        val current = session.currentIndex
         binding.tracks.text = if (tracks.isEmpty()) {
             getString(R.string.jam_empty_playlist)
         } else {
-            tracks.joinToString("\n\n") {
-                val mark = if (it.id == current) "▶ " else ""
+            val from = (current - 5).coerceAtLeast(0)
+            tracks.drop(from).take(200).withIndex().joinToString("\n\n") { (index, it) ->
+                val mark = if (from + index == current) "▶ " else ""
                 "$mark${it.title}\n${it.artist} · ${it.addedBy}"
             }
         }

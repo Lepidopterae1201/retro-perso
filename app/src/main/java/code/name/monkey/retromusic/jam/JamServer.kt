@@ -10,6 +10,7 @@ class JamServer(
     port: Int,
     private val session: JamSession,
     private val page: String,
+    private val inbox: JamInbox,
 ) : NanoHTTPD(port) {
 
     override fun serve(request: IHTTPSession): Response {
@@ -18,6 +19,8 @@ class JamServer(
         if (request.method == Method.GET && request.uri == "/") {
             return respond(Response.Status.OK, "text/html", page)
         }
+        // A song is streamed to disk, not parsed as a form.
+        if (request.method == Method.POST && request.uri == "/api/upload") return upload(request)
         if (request.method == Method.POST) {
             // Only small forms are accepted: refuse anything big before reading it.
             val length = request.headers["content-length"]?.toLongOrNull() ?: 0
@@ -46,16 +49,37 @@ class JamServer(
         }
     }
 
+    private fun upload(request: IHTTPSession): Response {
+        val params = request.parameters.mapValues { it.value.firstOrNull().orEmpty() }
+        if (!params["code"].equals(session.code, ignoreCase = true)) {
+            return error(Response.Status.FORBIDDEN)
+        }
+        val guest = session.guestName(params["token"].orEmpty())
+            ?: return error(Response.Status.UNAUTHORIZED)
+        val length = request.headers["content-length"]?.toLongOrNull() ?: 0
+        if (!session.reserveUpload(guest)) return result("LIMIT")
+        val outcome = inbox.receive(request.inputStream, length, params["name"].orEmpty(), guest)
+        if (outcome != JamInbox.Result.ADDED) session.cancelUpload(guest)
+        return result(outcome.name)
+    }
+
+    private fun result(name: String) = json(JSONObject().put("result", name))
+
     private fun state(guest: String): JSONObject {
         val tracks = JSONArray()
-        session.tracks.forEach {
+        val all = session.tracks
+        val current = session.currentIndex
+        // The queue may be a whole library: send what surrounds the current song.
+        val from = (current - BEFORE).coerceAtLeast(0)
+        for (index in from until minOf(all.size, from + WINDOW)) {
+            val track = all[index]
             tracks.put(
                 JSONObject()
-                    .put("title", it.title)
-                    .put("artist", it.artist)
-                    .put("duration", it.duration)
-                    .put("by", it.addedBy)
-                    .put("current", it.id == session.currentId)
+                    .put("title", track.title)
+                    .put("artist", track.artist)
+                    .put("duration", track.duration)
+                    .put("by", track.addedBy)
+                    .put("current", index == current)
             )
         }
         return JSONObject()
@@ -80,5 +104,7 @@ class JamServer(
 
     private companion object {
         const val MAX_FORM = 4096L
+        const val BEFORE = 5
+        const val WINDOW = 200
     }
 }

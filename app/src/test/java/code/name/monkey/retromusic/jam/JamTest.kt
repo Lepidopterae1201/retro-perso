@@ -11,7 +11,7 @@ class JamTest {
 
     @Test
     fun guestNamesAreCleanedAndUnique() {
-        val session = JamSession("Sam", emptyList())
+        val session = JamSession("Sam")
         val first = session.join("  Sam \n ")!!
         val second = session.join("Sam")!!
         assertEquals("Sam 2", session.guestName(first))
@@ -23,7 +23,7 @@ class JamTest {
 
     @Test
     fun jamHasAGuestLimit() {
-        val session = JamSession("Host", emptyList())
+        val session = JamSession("Host")
         repeat(JamSession.MAX_GUESTS) { session.join("guest") }
         assertNull(session.join("one too many"))
     }
@@ -39,5 +39,25 @@ class JamTest {
         )
         assertEquals(ip("192.168.0.91"), picked)
         assertNull(JamNetwork.pick(listOf("rmnet0" to ip("10.1.2.3"), "wlan0" to ip("8.8.8.8"))))
+    }
+
+    @Test
+    fun guestsTakeTurnsBeforeTheRestOfTheHostPlaylist() {
+        assertEquals(0, JamSongs.insertionIndex(emptyList(), "a"))
+        // Before the host's songs, after the guests already waiting.
+        assertEquals(0, JamSongs.insertionIndex(listOf(null, null), "a"))
+        assertEquals(1, JamSongs.insertionIndex(listOf("b", null), "a"))
+        // The first song of "b" goes before the second one of "a".
+        assertEquals(1, JamSongs.insertionIndex(listOf("a", "a", "a"), "b"))
+        assertEquals(3, JamSongs.insertionIndex(listOf("a", "b", "a"), "b"))
+    }
+
+    @Test
+    fun eachGuestHasAnUploadLimit() {
+        val session = JamSession("Host")
+        repeat(JamSession.MAX_SONGS_PER_GUEST) { assertEquals(true, session.reserveUpload("a")) }
+        assertEquals(false, session.reserveUpload("a"))
+        session.cancelUpload("a")
+        assertEquals(true, session.reserveUpload("a"))
     }
 }

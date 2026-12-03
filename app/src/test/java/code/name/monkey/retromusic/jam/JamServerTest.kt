@@ -3,6 +3,7 @@ package code.name.monkey.retromusic.jam
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.nio.file.Files
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -12,15 +13,25 @@ import org.junit.Test
 
 class JamServerTest {
 
-    private val session =
-        JamSession("Hôte", listOf(JamTrack(1, "Été <b>", "Artiste", 65_000, "Hôte")))
-    private val server = JamServer(0, session, "<p>page é</p>")
+    private val session = JamSession("Hôte").apply {
+        tracks = listOf(JamTrack(1, "Été <b>", "Artiste", 65_000, "Hôte"))
+    }
+    private val directory = Files.createTempDirectory("jam").toFile()
+    private val received = mutableListOf<String>()
+    private val inbox = JamInbox(directory) { file, name, guest ->
+        received.add("$guest:$name:${file.readText()}")
+        file.readText() != "bad"
+    }
+    private val server = JamServer(0, session, "<p>page é</p>", inbox)
 
     @Before
     fun start() = server.start()
 
     @After
-    fun stop() = server.stop()
+    fun stop() {
+        server.stop()
+        directory.deleteRecursively()
+    }
 
     private fun call(path: String, form: String? = null): Pair<Int, String> {
         val url = URL("http://127.0.0.1:${server.listeningPort}$path")
@@ -45,7 +56,7 @@ class JamServerTest {
         assertEquals(200, joined)
         val token = JSONObject(body).getString("token")
 
-        session.currentId = 1
+        session.currentIndex = 0
         val (status, state) = call("/api/state?code=${session.code}&token=$token")
         assertEquals(200, status)
         val json = JSONObject(state)
@@ -63,5 +74,24 @@ class JamServerTest {
         assertEquals(404, call("/api/other?code=${session.code}").first)
         assertEquals(400, call("/api/join", "code=${session.code}&name=" + "a".repeat(10_000)).first)
         assertTrue(session.guests.isEmpty())
+    }
+
+    @Test
+    fun guestSendsASong() {
+        val token = JSONObject(call("/api/join", "code=${session.code}&name=Zoe").second)
+            .getString("token")
+        fun send(name: String, content: String, withToken: String = token) =
+            call("/api/upload?code=${session.code}&token=$withToken&name=$name", content)
+
+        fun result(name: String, content: String) =
+            JSONObject(send(name, content).second).getString("result")
+
+        assertEquals("ADDED", result("a.mp3", "music"))
+        assertEquals("NOT_AUDIO", result("a.exe", "music"))
+        assertEquals("NOT_AUDIO", result("b.mp3", "bad"))
+        assertEquals(401, send("a.mp3", "music", "x").first)
+        assertEquals(listOf("Zoe:a.mp3:music", "Zoe:b.mp3:bad"), received)
+        // Only the accepted file is kept, under a name of our own.
+        assertEquals(1, directory.listFiles()!!.size)
     }
 }

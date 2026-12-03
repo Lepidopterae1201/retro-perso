@@ -1,6 +1,7 @@
 package code.name.monkey.retromusic.jam
 
 import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
 
 data class JamTrack(
     val id: Long,
@@ -11,21 +12,39 @@ data class JamTrack(
 )
 
 /** State of one Jam. Read by the server threads and written by the app, hence synchronized. */
-class JamSession(val hostName: String, tracks: List<JamTrack>) {
+class JamSession(val hostName: String) {
 
     /** Secret carried by the invitation link; nothing is served without it. */
     val code: String = randomText(6)
     private val guestsByToken = LinkedHashMap<String, String>()
-    private val queue = ArrayList(tracks)
+
+    /** Copy of the player queue, which is the Jam playlist. */
+    @Volatile
+    var tracks: List<JamTrack> = emptyList()
 
     @Volatile
-    var currentId: Long = -1
+    var currentIndex: Int = -1
 
     @Volatile
     var playing: Boolean = false
 
-    val tracks: List<JamTrack>
-        @Synchronized get() = queue.toList()
+    /** Guest who sent each song, by song id. */
+    val owners = ConcurrentHashMap<Long, String>()
+    private val uploads = HashMap<String, Int>()
+
+    /** Counts a song against the guest's allowance; false once it is used up. */
+    @Synchronized
+    fun reserveUpload(guest: String): Boolean {
+        val count = uploads.getOrDefault(guest, 0)
+        if (count >= MAX_SONGS_PER_GUEST) return false
+        uploads[guest] = count + 1
+        return true
+    }
+
+    @Synchronized
+    fun cancelUpload(guest: String) {
+        uploads[guest] = uploads.getOrDefault(guest, 1) - 1
+    }
 
     val guests: List<String>
         @Synchronized get() = guestsByToken.values.toList()
@@ -51,6 +70,7 @@ class JamSession(val hostName: String, tracks: List<JamTrack>) {
     companion object {
         const val MAX_NAME = 20
         const val MAX_GUESTS = 30
+        const val MAX_SONGS_PER_GUEST = 30
 
         // No 0/O or 1/I, so that the code can be read aloud.
         private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

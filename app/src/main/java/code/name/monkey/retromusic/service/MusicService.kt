@@ -80,6 +80,7 @@ import code.name.monkey.retromusic.auto.AutoMusicProvider
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.extensions.toMediaSessionQueue
 import code.name.monkey.retromusic.extensions.uri
+import code.name.monkey.retromusic.jam.isJamGuestSong
 import code.name.monkey.retromusic.glide.BlurTransformation
 import code.name.monkey.retromusic.glide.RetroGlideExtension.getSongModel
 import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
@@ -1139,6 +1140,8 @@ class MusicService : MediaBrowserServiceCompat(),
 
     private fun recordListen() {
         val song = songPlayCountHelper.takeListen() ?: return
+        // Guests' songs stay out of the host's history and statistics.
+        if (song.isJamGuestSong) return
         // Own scope: must finish even if the service is being destroyed.
         CoroutineScope(IO).launch { get<TagRepository>(TagRepository::class.java).recordListen(song) }
     }
@@ -1181,9 +1184,13 @@ class MusicService : MediaBrowserServiceCompat(),
                 val playing = isPlaying
                 serviceScope.launch(IO) {
                     val currentSong = currentSong
-                    HistoryStore.getInstance(this@MusicService).addSongId(currentSong.id)
+                    if (!currentSong.isJamGuestSong) {
+                        HistoryStore.getInstance(this@MusicService).addSongId(currentSong.id)
+                    }
                     recordListen()
-                    if (songPlayCountHelper.shouldBumpPlayCount()) {
+                    if (songPlayCountHelper.shouldBumpPlayCount() &&
+                        !songPlayCountHelper.song.isJamGuestSong
+                    ) {
                         SongPlayCountStore.getInstance(this@MusicService)
                             .bumpPlayCount(songPlayCountHelper.song.id)
                     }
