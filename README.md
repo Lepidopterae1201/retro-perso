@@ -1,4 +1,4 @@
-# Retro Perso
+# Retro Phalène
 
 Version personnelle de Retro Music : tags, commentaires, marqueurs, statistiques, artistes multiples et Jam (musique à plusieurs).
 
