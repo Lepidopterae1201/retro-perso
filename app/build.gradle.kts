@@ -117,7 +117,9 @@ dependencies {
     //Cast Dependencies
     "normalImplementation"(libs.google.play.services.cast.framework)
     //WebServer by NanoHttpd
-    "normalImplementation"(libs.nanohttpd)
+    implementation(libs.nanohttpd)
+    // QR code of the Jam invitation
+    implementation(libs.zxing.core)
 
     implementation(libs.androidx.navigation.runtime.ktx)
     implementation(libs.androidx.navigation.fragment.ktx)
@@ -177,6 +179,8 @@ dependencies {
     implementation(libs.androidx.exoplayer)
 
     testImplementation("junit:junit:4.13.2")
+    // Real JSON classes: the Android ones are stubs in unit tests.
+    testImplementation("org.json:json:20240303")
 }
 
 fun getProperties(fileName: String): Properties? {

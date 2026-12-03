@@ -32,4 +32,33 @@
         android:id="@+id/action_save_playlist"
         android:title="@string/save_playlist_title"
         app:showAsAction="never" />
+    <item
+        android:title="@string/action_sort_order"
+        app:showAsAction="never">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@+id/action_sort_manual"
+                    android:title="@string/playlist_sort_manual" />
+                <item
+                    android:id="@+id/action_sort_title"
+                    android:title="@string/playlist_sort_title" />
+                <item
+                    android:id="@+id/action_sort_artist"
+                    android:title="@string/playlist_sort_artist" />
+                <item
+                    android:id="@+id/action_sort_album"
+                    android:title="@string/playlist_sort_album" />
+                <item
+                    android:id="@+id/action_sort_genre"
+                    android:title="@string/playlist_sort_genre" />
+                <item
+                    android:id="@+id/action_sort_year"
+                    android:title="@string/playlist_sort_year" />
+                <item
+                    android:id="@+id/action_sort_duration"
+                    android:title="@string/playlist_sort_duration" />
+            </group>
+        </menu>
+    </item>
 </menu>

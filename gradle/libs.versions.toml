@@ -26,6 +26,7 @@ afollestad_materialCab_version = "2.0.1"
 materialIntro = "2.0.0"
 mediarouter = "1.8.0"
 nanohttpd = "2.3.1"
+zxing = "3.5.3"
 navigation_version = "2.9.0"
 mdc_version = "1.12.0"
 glide_version = "4.15.1"
@@ -108,6 +109,7 @@ customactivityoncrash = { module = "cat.ereza:customactivityoncrash", version.re
 tankery-circularSeekBar = { module = "me.tankery.lib:circularSeekBar", version.ref = "tankery_circularSeekBar_version" }
 androidx-mediarouter = { group = "androidx.mediarouter", name = "mediarouter", version.ref = "mediarouter" }
 nanohttpd = { group = "org.nanohttpd", name = "nanohttpd", version.ref = "nanohttpd" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 
 
 #androidx

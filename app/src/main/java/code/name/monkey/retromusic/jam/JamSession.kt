@@ -1,0 +1,62 @@
+package code.name.monkey.retromusic.jam
+
+import java.security.SecureRandom
+
+data class JamTrack(
+    val id: Long,
+    val title: String,
+    val artist: String,
+    val duration: Long,
+    val addedBy: String,
+)
+
+/** State of one Jam. Read by the server threads and written by the app, hence synchronized. */
+class JamSession(val hostName: String, tracks: List<JamTrack>) {
+
+    /** Secret carried by the invitation link; nothing is served without it. */
+    val code: String = randomText(6)
+    private val guestsByToken = LinkedHashMap<String, String>()
+    private val queue = ArrayList(tracks)
+
+    @Volatile
+    var currentId: Long = -1
+
+    @Volatile
+    var playing: Boolean = false
+
+    val tracks: List<JamTrack>
+        @Synchronized get() = queue.toList()
+
+    val guests: List<String>
+        @Synchronized get() = guestsByToken.values.toList()
+
+    /** Returns the new guest's token, or null if the name is empty or the Jam is full. */
+    @Synchronized
+    fun join(name: String): String? {
+        val clean = name.replace(Regex("[\\p{Cntrl}\\s]+"), " ").trim().take(MAX_NAME).trim()
+        if (clean.isEmpty() || guestsByToken.size >= MAX_GUESTS) return null
+        // Two guests with the same name must stay distinguishable.
+        val taken = guestsByToken.values.toSet() + hostName
+        var unique = clean
+        var number = 2
+        while (unique in taken) unique = "$clean ${number++}"
+        val token = randomText(24)
+        guestsByToken[token] = unique
+        return token
+    }
+
+    @Synchronized
+    fun guestName(token: String): String? = guestsByToken[token]
+
+    companion object {
+        const val MAX_NAME = 20
+        const val MAX_GUESTS = 30
+
+        // No 0/O or 1/I, so that the code can be read aloud.
+        private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        private val random = SecureRandom()
+
+        private fun randomText(length: Int) =
+            String(CharArray(length) { ALPHABET[random.nextInt(ALPHABET.length)] })
+    }
+}

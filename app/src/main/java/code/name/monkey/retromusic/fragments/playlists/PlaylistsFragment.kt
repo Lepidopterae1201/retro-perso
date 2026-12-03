@@ -78,6 +78,11 @@ class PlaylistsFragment :
         }
         setupGridSizeMenu(gridSizeItem.subMenu!!)
         menu.removeItem(R.id.action_layout_type)
+        // Room for the Jam button and the title: statistics stay one tap away on the home page.
+        menu.findItem(R.id.action_statistics).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        menu.add(0, R.id.action_jam, 0, R.string.jam)
+            .setIcon(R.drawable.ic_jam)
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         menu.add(0, R.id.action_add_to_playlist, 0, R.string.new_playlist_title)
         menu.add(0, R.id.action_import_playlist, 0, R.string.import_playlist)
         menu.findItem(R.id.action_settings).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
@@ -88,6 +93,10 @@ class PlaylistsFragment :
     }
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_jam) {
+            findNavController().navigate(R.id.jamFragment)
+            return true
+        }
         if (handleGridSizeMenuItem(item)) {
             return true
         }

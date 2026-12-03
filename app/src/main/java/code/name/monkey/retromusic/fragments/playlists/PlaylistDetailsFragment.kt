@@ -7,7 +7,11 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import androidx.core.view.doOnPreDraw
+import androidx.core.content.edit
 import androidx.core.view.isVisible
+import androidx.preference.PreferenceManager
+import code.name.monkey.retromusic.tags.TagRepository
+import org.koin.android.ext.android.inject
 import androidx.core.widget.addTextChangedListener
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
@@ -59,6 +63,16 @@ class PlaylistDetailsFragment : AbsMainActivityFragment(R.layout.fragment_playli
     private lateinit var playlistSongAdapter: OrderablePlaylistSongAdapter
 
     private val _searchFlow = MutableSharedFlow<CharSequence?>()
+    private val tagRepository by inject<TagRepository>()
+    private val sortMenuIds = mapOf(
+        PlaylistSort.MANUAL to R.id.action_sort_manual,
+        PlaylistSort.TITLE to R.id.action_sort_title,
+        PlaylistSort.ARTIST to R.id.action_sort_artist,
+        PlaylistSort.ALBUM to R.id.action_sort_album,
+        PlaylistSort.GENRE to R.id.action_sort_genre,
+        PlaylistSort.YEAR to R.id.action_sort_year,
+        PlaylistSort.DURATION to R.id.action_sort_duration,
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +95,7 @@ class PlaylistDetailsFragment : AbsMainActivityFragment(R.layout.fragment_playli
 //        binding.container.transitionName = playlist.playlistEntity.playlistName
 
         setUpRecyclerView()
+        applySort(savedSort())
         setUpSearch()
         setupButtons()
         viewModel.getPlaylist().observe(viewLifecycleOwner) { playlistWithSongs ->
@@ -181,10 +196,33 @@ class PlaylistDetailsFragment : AbsMainActivityFragment(R.layout.fragment_playli
 
     override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
         inflater.inflate(R.menu.menu_playlist_detail, menu)
+        menu.findItem(sortMenuIds.getValue(savedSort())).isChecked = true
     }
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
+        val sort = sortMenuIds.entries.firstOrNull { it.value == item.itemId }?.key
+        if (sort != null) {
+            item.isChecked = true
+            sortPrefs().edit { putString(sortKey(), sort.name) }
+            applySort(sort)
+            return true
+        }
         return PlaylistMenuHelper.handleMenuClick(requireActivity(), playlist, item)
+    }
+
+    private fun sortPrefs() = PreferenceManager.getDefaultSharedPreferences(requireContext())
+
+    private fun sortKey() = "playlist_sort_${arguments.extraPlaylistId}"
+
+    private fun savedSort() = PlaylistSort.of(sortPrefs().getString(sortKey(), null))
+
+    private fun applySort(sort: PlaylistSort) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            // Reading the genres takes a query per genre: only when asked for.
+            val genres =
+                if (sort == PlaylistSort.GENRE) tagRepository.genresBySong() else emptyMap()
+            playlistSongAdapter.sortBy(sort, genres)
+        }
     }
 
     private fun checkIsEmpty() {

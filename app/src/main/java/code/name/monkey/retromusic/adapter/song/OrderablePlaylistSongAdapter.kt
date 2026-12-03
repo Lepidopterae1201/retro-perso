@@ -25,6 +25,7 @@ import code.name.monkey.retromusic.db.toSongEntity
 import code.name.monkey.retromusic.db.toSongsEntity
 import code.name.monkey.retromusic.dialogs.RemoveSongFromPlaylistDialog
 import code.name.monkey.retromusic.fragments.LibraryViewModel
+import code.name.monkey.retromusic.fragments.playlists.PlaylistSort
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.util.ViewUtil
@@ -47,6 +48,10 @@ class OrderablePlaylistSongAdapter(
     private var filtered = false
     private var filter: CharSequence? = null
     private var fullDataSet: MutableList<Song>
+    private var manualOrder: List<Song> = dataSet.toList()
+    private var genres: Map<Long, String> = emptyMap()
+    var sort = PlaylistSort.MANUAL
+        private set
 
     init {
         this.setHasStableIds(true)
@@ -56,8 +61,23 @@ class OrderablePlaylistSongAdapter(
 
     override fun swapDataSet(dataSet: List<Song>) {
         super.swapDataSet(dataSet)
-        fullDataSet = dataSet.toMutableList()
+        manualOrder = dataSet.toList()
+        fullDataSet = sort.apply(manualOrder, genres).toMutableList()
         onFilter(filter)
+    }
+
+    fun sortBy(newSort: PlaylistSort, songGenres: Map<Long, String>) {
+        // Keep what has just been dragged before showing another order.
+        if (sort == PlaylistSort.MANUAL) manualOrder = fullDataSet.toList()
+        sort = newSort
+        genres = songGenres
+        fullDataSet = sort.apply(manualOrder, genres).toMutableList()
+        onFilter(filter)
+    }
+
+    override fun onBindViewHolder(holder: SongAdapter.ViewHolder, position: Int) {
+        super.onBindViewHolder(holder, position)
+        holder.dragView?.isVisible = sort == PlaylistSort.MANUAL
     }
 
     override fun getItemId(position: Int): Long {
@@ -117,7 +137,7 @@ class OrderablePlaylistSongAdapter(
     }
 
     override fun onCheckCanStartDrag(holder: ViewHolder, position: Int, x: Int, y: Int): Boolean {
-        if (isInQuickSelectMode || filtered) {
+        if (isInQuickSelectMode || filtered || sort != PlaylistSort.MANUAL) {
             return false
         }
         return ViewUtil.hitTest(holder.imageText!!, x, y) || ViewUtil.hitTest(
@@ -149,8 +169,10 @@ class OrderablePlaylistSongAdapter(
 
     fun saveSongs(playlistEntity: PlaylistEntity) {
         onFilter(null)
+        // A sorted view must not replace the order chosen by hand.
+        val songs = if (sort == PlaylistSort.MANUAL) dataSet.toList() else manualOrder
         activity.lifecycleScope.launch(Dispatchers.IO) {
-            libraryViewModel.insertSongs(dataSet.toSongsEntity(playlistEntity))
+            libraryViewModel.insertSongs(songs.toSongsEntity(playlistEntity))
         }
     }
 
