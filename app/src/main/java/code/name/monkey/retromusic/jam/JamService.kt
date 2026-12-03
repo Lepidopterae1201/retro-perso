@@ -90,9 +90,34 @@ class JamService : Service() {
                     )
                 }
                 session.currentIndex = music.position
+                session.votes.onCurrentSong(music.playingQueue.getOrNull(music.position)?.id)
                 session.playing = music.isPlaying
             }
             handler.postDelayed(this, 1000)
+        }
+    }
+
+    /** What guests decided, applied to the player. */
+    private fun perform(session: JamSession, action: JamAction) {
+        val music = player
+        if (Jam.session !== session || music == null) return
+        fun indexOf(id: Long) = music.playingQueue.indexOfFirst { it.id == id }
+        when (action) {
+            is JamAction.Skip ->
+                if (music.currentSong.id == action.currentId) music.playNextSong(true)
+
+            is JamAction.PlayNow -> indexOf(action.songId).let {
+                if (it >= 0) music.playSongAt(it)
+            }
+
+            is JamAction.PlayNext -> {
+                val from = indexOf(action.songId)
+                val current = music.position
+                if (from < 0 || from == current) return
+                session.promoted.add(action.songId)
+                // Taking a song from before the current one shifts the current one back.
+                music.moveSong(from, if (from > current) current + 1 else current)
+            }
         }
     }
 
@@ -112,7 +137,10 @@ class JamService : Service() {
                 music.openQueue(listOf(song), 0, false)
             } else {
                 val next = (music.position + 1).coerceIn(0, music.playingQueue.size)
-                val upcoming = music.playingQueue.drop(next).map { session.owners[it.id] }
+                val upcoming = music.playingQueue.drop(next).map { queued ->
+                    session.owners[queued.id]
+                        ?: session.hostName.takeIf { queued.id in session.promoted }
+                }
                 music.addSong(next + JamSongs.insertionIndex(upcoming, guest), song)
             }
         }
@@ -175,6 +203,7 @@ class JamService : Service() {
             return START_NOT_STICKY
         }
         server?.stop()
+        session.perform = { action -> handler.post { perform(session, action) } }
         if (!bound) {
             // Files of a Jam that ended abruptly.
             songsDirectory.deleteRecursively()

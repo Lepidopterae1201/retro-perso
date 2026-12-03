@@ -51,6 +51,17 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
         binding.startEmpty.setOnClickListener { start(emptyList()) }
         binding.startFromPlaylist.setOnClickListener { choosePlaylist() }
         binding.share.setOnClickListener { share() }
+        binding.controlGroup.setOnCheckedStateChangeListener { group, _ ->
+            val control = when (group.checkedChipId) {
+                R.id.controlNone -> JamControl.NONE
+                R.id.controlFree -> JamControl.FREE
+                R.id.controlVote -> JamControl.VOTE
+                else -> return@setOnCheckedStateChangeListener
+            }
+            val votes = Jam.session?.votes
+            // Setting the same mode again would drop the votes in progress.
+            if (votes != null && votes.control != control) votes.control = control
+        }
         binding.stop.setOnClickListener { confirmStop() }
         keepContentAboveBottomBars()
         // Guests join at any time: refresh while the page is visible.
@@ -159,6 +170,13 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
             val address = it.substringAfter("//").substringBefore("/")
             getString(R.string.jam_manual, address, session.code)
         } ?: getString(R.string.jam_no_network)
+
+        val chip = when (session.votes.control) {
+            JamControl.NONE -> R.id.controlNone
+            JamControl.VOTE -> R.id.controlVote
+            JamControl.FREE -> R.id.controlFree
+        }
+        if (binding.controlGroup.checkedChipId != chip) binding.controlGroup.check(chip)
 
         val guests = session.guests
         binding.guests.text =

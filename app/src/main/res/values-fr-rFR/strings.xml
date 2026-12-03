@@ -564,4 +564,8 @@
     <string name="playlist_sort_year">Année (récentes d’abord)</string>
     <string name="playlist_sort_duration">Durée</string>
     <string name="jam_stop_short">Terminer</string>
+    <string name="jam_control">Contrôle des invités</string>
+    <string name="jam_control_none">Aucun</string>
+    <string name="jam_control_vote">Par vote</string>
+    <string name="jam_control_free">Libre</string>
 </resources>

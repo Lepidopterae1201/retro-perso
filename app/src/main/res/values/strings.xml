@@ -587,4 +587,8 @@
     <string name="playlist_sort_year">Year (newest first)</string>
     <string name="playlist_sort_duration">Duration</string>
     <string name="jam_stop_short">End</string>
+    <string name="jam_control">Guest control</string>
+    <string name="jam_control_none">None</string>
+    <string name="jam_control_vote">By vote</string>
+    <string name="jam_control_free">Free</string>
 </resources>

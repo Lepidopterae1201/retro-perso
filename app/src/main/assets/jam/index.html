@@ -15,6 +15,8 @@
   ul { padding: 0; }
   small { display: block; color: #aaa; }
   .add { display: block; text-align: center; padding: 12px; border-radius: 24px; background: #8ab4f8; color: #102a4c; font-weight: bold; cursor: pointer; }
+  li button { width: auto; padding: 6px 14px; margin-top: 6px; background: #2c2c2c; color: #8ab4f8; }
+  button.voted { background: #35507a; color: #fff; }
   [hidden] { display: none; }
 </style>
 </head>
@@ -34,7 +36,9 @@
       <input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" hidden>
     </label>
     <p id="upload" role="status"></p>
+    <button id="skip" type="button" hidden></button>
     <h2>Playlist</h2>
+    <p><small id="hint"></small></p>
     <ul id="tracks"></ul>
   </section>
 </main>
@@ -64,10 +68,27 @@ function time(ms) {
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 }
 
+// Asks to skip the current song or to choose another one; the answer is the new state.
+async function ask(action, id) {
+  try {
+    const response = await fetch("/api/" + action, { method: "POST", body: new URLSearchParams({ code, token, id }) });
+    if (response.ok) render(await response.json());
+  } catch (e) {
+    $("message").textContent = "Connexion au Jam perdue…";
+  }
+}
+
 // Titles and names come from other people: only ever set them as text.
 function render(state) {
   $("who").textContent = "Jam de " + state.host + " · tu es " + state.you;
   $("guests").textContent = "Participants : " + state.guests.join(", ");
+  const current = state.tracks.find(track => track.current);
+  $("skip").hidden = state.control === "NONE" || !current;
+  $("skip").textContent = state.control === "FREE" ? "Passer ce morceau"
+    : "Voter pour passer (" + state.skipVotes + "/" + state.needed + ")";
+  $("skip").className = state.skipVoted ? "voted" : "";
+  $("skip").onclick = () => ask("skip", current.id);
+  $("hint").textContent = state.control === "VOTE" ? "Un morceau passe en suivant quand la majorité vote pour lui." : "";
   const items = state.tracks.map(track => {
     const li = document.createElement("li");
     li.textContent = (track.current ? (state.playing ? "▶ " : "⏸ ") : "") + track.title;
@@ -75,6 +96,15 @@ function render(state) {
     const detail = document.createElement("small");
     detail.textContent = track.artist + " · " + time(track.duration) + " · ajouté par " + track.by;
     li.append(detail);
+    if (state.control !== "NONE" && !track.current) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = state.control === "FREE" ? "Jouer"
+        : "Voter pour la suite" + (track.votes ? " (" + track.votes + "/" + state.needed + ")" : "");
+      if (track.voted) button.className = "voted";
+      button.onclick = () => ask("choose", track.id);
+      li.append(button);
+    }
     return li;
   });
   if (!items.length) {

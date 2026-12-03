@@ -94,4 +94,20 @@ class JamServerTest {
         // Only the accepted file is kept, under a name of our own.
         assertEquals(1, directory.listFiles()!!.size)
     }
+
+    @Test
+    fun guestControlsTheMusic() {
+        val actions = mutableListOf<JamAction>()
+        session.perform = { actions.add(it) }
+        val token = JSONObject(call("/api/join", "code=${session.code}&name=Zoe").second)
+            .getString("token")
+        session.currentIndex = 0
+        val form = "code=${session.code}&token=$token&id=1"
+        val state = JSONObject(call("/api/state?code=${session.code}&token=$token").second)
+        assertEquals("VOTE", state.getString("control"))
+        // Alone, one vote is the majority.
+        assertEquals(200, call("/api/skip", form).first)
+        assertEquals(listOf<JamAction>(JamAction.Skip(1)), actions)
+        assertEquals(401, call("/api/skip", "code=${session.code}&token=x&id=1").first)
+    }
 }

@@ -93,6 +93,45 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
+                    android:text="@string/jam_control"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/controlGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/controlNone"
+                        style="@style/SearchChipStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checkable="true"
+                        android:text="@string/jam_control_none" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/controlVote"
+                        style="@style/SearchChipStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checkable="true"
+                        android:text="@string/jam_control_vote" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/controlFree"
+                        style="@style/SearchChipStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checkable="true"
+                        android:text="@string/jam_control_free" />
+                </com.google.android.material.chip.ChipGroup>
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
                     android:text="@string/jam_guests"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
 
