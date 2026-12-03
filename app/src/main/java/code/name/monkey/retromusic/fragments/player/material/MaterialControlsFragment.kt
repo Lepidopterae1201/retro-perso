@@ -14,12 +14,12 @@
  */
 package code.name.monkey.retromusic.fragments.player.material
 
+import code.name.monkey.retromusic.fragments.base.goToArtist
 import android.graphics.PorterDuff
 import android.os.Bundle
 import android.view.View
 import android.widget.ImageButton
 import android.widget.TextView
-import android.widget.Toast
 import androidx.core.content.ContextCompat
 import code.name.monkey.appthemehelper.util.ATHUtil
 import code.name.monkey.appthemehelper.util.MaterialValueHelper
@@ -80,14 +80,7 @@ class MaterialControlsFragment :
         val song = MusicPlayerRemote.currentSong
         binding.title.text = song.title
         
-        binding.text.setArtistLinks(song.artistName) { artistName ->
-            // TODO: Navigate to artist details when artistByName() is implemented
-            Toast.makeText(
-                requireContext(),
-                getString(R.string.go_to_artist) + ": $artistName",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
+        binding.text.setArtistLinks(song.artistName) { goToArtist(requireActivity()) }
 
         if (PreferenceUtil.isSongInfo) {
             binding.songInfo.text = getSongInfo(song)

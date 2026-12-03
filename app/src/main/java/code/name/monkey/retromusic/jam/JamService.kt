@@ -27,6 +27,9 @@ import code.name.monkey.retromusic.extensions.uri
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.MusicService
+import code.name.monkey.retromusic.util.LyricUtil
+import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.tag.FieldKey
 import com.bumptech.glide.Glide
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -46,7 +49,8 @@ object Jam {
     /** The invitation link, or null without a local network or a running server. */
     fun link(): String? {
         val current = session ?: return null
-        val address = JamNetwork.localAddress()?.hostAddress ?: return null
+        val remote = if (current.remote) JamNetwork.tailscaleAddress() else null
+        val address = (remote ?: JamNetwork.localAddress())?.hostAddress ?: return null
         return if (port == 0) null else "http://$address:$port/?code=${current.code}"
     }
 
@@ -107,6 +111,19 @@ class JamService : Service() {
             }
         }.getOrNull()
     }
+
+    /** Same sources as the player: an .lrc file first, then the file's own lyrics. */
+    private fun readLyrics(id: Long): String? = runCatching {
+        val song = songs[id] ?: return null
+        val timed = if (song.isJamGuestSong) {
+            null
+        } else {
+            LyricUtil.getSyncedLyricsFile(song)?.let(LyricUtil::getStringFromLrc)
+        }
+        timed?.ifBlank { null }
+            ?: AudioFileIO.read(File(song.data)).tagOrCreateDefault.getFirst(FieldKey.LYRICS)
+                .ifBlank { null }
+    }.getOrNull()
 
     private fun openSong(id: Long): JamAudio? = runCatching {
         val song = songs[id] ?: return null
@@ -291,6 +308,7 @@ class JamService : Service() {
         session.perform = { action -> handler.post { perform(session, action) } }
         session.audio = ::openSong
         session.cover = ::readCover
+        session.lyrics = ::readLyrics
         session.pick = { id, guest -> handler.post { pick(session, id, guest) } }
         if (!bound) {
             // Files of a Jam that ended abruptly.

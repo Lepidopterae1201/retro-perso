@@ -14,13 +14,13 @@
  */
 package code.name.monkey.retromusic.fragments.player.card
 
+import code.name.monkey.retromusic.fragments.base.goToArtist
 import android.graphics.PorterDuff
 import android.os.Bundle
 import android.view.View
 import android.widget.ImageButton
 import android.widget.SeekBar
 import android.widget.TextView
-import android.widget.Toast
 import code.name.monkey.appthemehelper.util.ATHUtil
 import code.name.monkey.appthemehelper.util.ColorUtil
 import code.name.monkey.appthemehelper.util.MaterialValueHelper
@@ -77,14 +77,7 @@ class CardPlaybackControlsFragment :
         val song = MusicPlayerRemote.currentSong
         binding.title.text = song.title
         
-        binding.text.setArtistLinks(song.artistName) { artistName ->
-            // TODO: Navigate to artist details when artistByName() is implemented
-            Toast.makeText(
-                requireContext(),
-                getString(R.string.go_to_artist) + ": $artistName",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
+        binding.text.setArtistLinks(song.artistName) { goToArtist(requireActivity()) }
 
         if (PreferenceUtil.isSongInfo) {
             binding.songInfo.text = getSongInfo(MusicPlayerRemote.currentSong)

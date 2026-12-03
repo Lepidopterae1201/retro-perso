@@ -106,6 +106,21 @@
   #transport button#toggle { background: #8ab4f8; color: #102a4c; }
   #transport button.voted { background: #35507a; color: #fff; }
   #transport small { color: inherit; font-size: .45em; }
+  nav { background: transparent; margin-left: -8px; margin-right: -8px; padding-left: 8px; padding-right: 8px; border-radius: 0 0 28px 28px; }
+  nav.stuck { background: #121212b3; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  #partyLyrics { width: min(900px, 90vw); text-align: center; overflow-wrap: anywhere; }
+  #partyLyrics p { margin: .4vh 0; font-size: 3vh; color: #fff6; }
+  #partyLyrics p.sung { font-size: 4.2vh; font-weight: bold; color: #fff; }
+  #partyLyrics.plain { max-height: 24vh; overflow-y: auto; white-space: pre-line; font-size: 2.6vh; color: #ddd; }
+  #party.withLyrics .cover { width: min(34vh, 70vw); height: min(34vh, 70vw); }
+  /* On a computer each column scrolls on its own, however low the window is. */
+  @media (min-width: 900px) {
+    main { box-sizing: border-box; height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding-bottom: 16px; }
+    main > * { flex: none; width: 100%; }
+    main > #room { flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-items: stretch; }
+    #player-column, #lists { position: static; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; scrollbar-width: thin; scrollbar-color: #444 transparent; }
+    nav.stuck, nav { background: #121212b3; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -148,6 +163,7 @@
     </div>
     <div id="lists">
 
+    <div id="stickMark"></div>
     <nav role="tablist">
       <button type="button" role="tab" data-panel="playlistPanel" aria-selected="true">Playlist</button>
       <button type="button" role="tab" data-panel="chatPanel" aria-selected="false">Tchat<span id="unread"></span></button>
@@ -158,6 +174,7 @@
       <div class="cover" id="partyCover">♪</div>
       <p id="partyTitle"></p>
       <p id="partyInfo"></p>
+      <div id="partyLyrics" hidden></div>
       <p id="partyNext"></p>
       <div id="invite"><img id="qr" alt="QR code pour rejoindre"><span id="partyCode"></span></div>
     </div>
@@ -549,11 +566,75 @@ $("browse").addEventListener("click", () => {
 $("catalogueSearch").addEventListener("input", () => { catalogueLimit = 50; renderCatalogue(); });
 $("catalogueMore").addEventListener("click", () => { catalogueLimit += 50; renderCatalogue(); });
 
+new IntersectionObserver(([entry]) => {
+  document.querySelector("nav").classList.toggle("stuck", !entry.isIntersecting && entry.boundingClientRect.top < 0);
+}).observe($("stickMark"));
+
+// Lyrics of the big screen: asked once per song, then followed on the host's position.
+let lyricsSong = "";
+let lines = [];       // [milliseconds, text] when the lyrics are timed
+let sung = -2;
+
+function timedLines(text) {
+  const found = [];
+  const offset = Number((text.match(/\[offset:\s*([+-]?\d+)\]/i) || [])[1] || 0);
+  for (const row of text.split(/\r?\n/)) {
+    const stamps = [...row.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];
+    const words = row.replace(/\[[^\]]*\]/g, "").replace(/<\d+:[\d.]+>/g, "").trim();
+    for (const stamp of stamps) {
+      found.push([stamp[1] * 60000 + parseFloat(stamp[2].replace(":", ".")) * 1000 - offset, words]);
+    }
+  }
+  return found.sort((a, b) => a[0] - b[0]);
+}
+
+async function loadLyrics(id) {
+  lyricsSong = id;
+  lines = [];
+  sung = -2;
+  const box = $("partyLyrics");
+  box.hidden = true;
+  box.textContent = "";
+  $("party").classList.remove("withLyrics");
+  if (!id) return;
+  let text = "";
+  try {
+    const response = await fetch(address("/api/lyrics", { id }));
+    if (response.ok) text = (await response.json()).text;
+  } catch (e) {
+    lyricsSong = "";   // try again
+  }
+  // The song may have changed while waiting.
+  if (lyricsSong !== id || !text) return;
+  lines = timedLines(text);
+  box.className = lines.length ? "" : "plain";
+  if (!lines.length) box.textContent = text;
+  box.hidden = false;
+  box.scrollTop = 0;
+  $("party").classList.add("withLyrics");
+}
+
+function followLyrics() {
+  if ($("party").hidden || !lastState) return;
+  const id = lastState.currentId;
+  if (id !== lyricsSong) loadLyrics(id);
+  if (!lines.length) return;
+  const position = lastState.playing && anchors.length ? median(anchors) + performance.now() : lastState.position;
+  let index = -1;
+  while (index + 1 < lines.length && lines[index + 1][0] <= position) index++;
+  if (index === sung) return;
+  sung = index;
+  $("partyLyrics").replaceChildren(...[index - 1, index, index + 1].map(i =>
+    element("p", (lines[i] && lines[i][1]) || "\u00a0", i === index ? "sung" : "")));
+}
+setInterval(followLyrics, 200);
+
 let wakeLock = null;
 $("partyOpen").addEventListener("click", () => {
   $("qr").src = address("/api/qr");
   $("partyCode").textContent = "Code " + code;
   $("party").hidden = false;
+  lyricsSong = "";
   // Both are optional: not every browser allows them.
   if ($("party").requestFullscreen) $("party").requestFullscreen().catch(() => {});
   if (navigator.wakeLock) navigator.wakeLock.request("screen").then(lock => { wakeLock = lock; }).catch(() => {});

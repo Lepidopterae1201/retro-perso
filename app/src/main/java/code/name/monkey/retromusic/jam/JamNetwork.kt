@@ -6,6 +6,22 @@ import java.net.NetworkInterface
 
 object JamNetwork {
 
+    /** Tailscale gives its devices addresses in 100.64.0.0/10. */
+    fun isTailscale(address: InetAddress): Boolean {
+        val bytes = address.address
+        return address is Inet4Address && bytes[0].toInt() == 100 && (bytes[1].toInt() and 0xC0) == 64
+    }
+
+    /** [remote] is the host's choice to also let guests in through Tailscale. */
+    fun isAllowed(address: InetAddress, remote: Boolean): Boolean =
+        isLocal(address) || (remote && isTailscale(address))
+
+    /** The phone's own Tailscale address: on the VPN, as mobile networks use the same range. */
+    fun pickTailscale(candidates: List<Pair<String, InetAddress>>): InetAddress? =
+        candidates.firstOrNull { (name, address) ->
+            name.startsWith("tun") && isTailscale(address)
+        }?.second
+
     /** Guests must be on the local network (or the phone's hotspot). */
     fun isLocal(address: InetAddress): Boolean =
         address.isSiteLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress
@@ -22,11 +38,11 @@ object JamNetwork {
             }
             ?.second
 
-    fun localAddress(): InetAddress? = runCatching {
-        pick(
-            NetworkInterface.getNetworkInterfaces().toList()
-                .filter { it.isUp }
-                .flatMap { iface -> iface.inetAddresses.toList().map { iface.name to it } }
-        )
-    }.getOrNull()
+    private fun addresses() = NetworkInterface.getNetworkInterfaces().toList()
+        .filter { it.isUp }
+        .flatMap { iface -> iface.inetAddresses.toList().map { iface.name to it } }
+
+    fun localAddress(): InetAddress? = runCatching { pick(addresses()) }.getOrNull()
+
+    fun tailscaleAddress(): InetAddress? = runCatching { pickTailscale(addresses()) }.getOrNull()
 }

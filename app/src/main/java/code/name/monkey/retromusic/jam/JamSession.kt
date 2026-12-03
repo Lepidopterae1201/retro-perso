@@ -69,6 +69,10 @@ class JamSession(val hostName: String) {
     /** Files sent by guests, which the host may keep before ending the Jam. */
     val received = ConcurrentHashMap<Long, Song>()
 
+    /** Lyrics of a song of the playlist, timed (LRC) or plain; set by the service. */
+    @Volatile
+    var lyrics: (Long) -> String? = { null }
+
     /** Small picture of a song of the playlist, as JPEG; set by the service. */
     @Volatile
     var cover: (Long) -> ByteArray? = { null }
@@ -80,6 +84,10 @@ class JamSession(val hostName: String) {
     var playing: Boolean = false
 
     val chat = JamChat()
+
+    /** Whether guests may come through Tailscale. */
+    @Volatile
+    var remote = false
 
     /** Both are off until the host turns them on. */
     @Volatile

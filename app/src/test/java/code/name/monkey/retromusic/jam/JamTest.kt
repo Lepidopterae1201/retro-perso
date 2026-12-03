@@ -42,6 +42,18 @@ class JamTest {
     }
 
     @Test
+    fun tailscaleIsOnlyAllowedWhenTheHostSaysSo() {
+        val guest = ip("100.101.102.103")
+        assertEquals(false, JamNetwork.isAllowed(guest, false))
+        assertEquals(true, JamNetwork.isAllowed(guest, true))
+        assertEquals(false, JamNetwork.isAllowed(ip("100.128.0.1"), true))
+        assertEquals(false, JamNetwork.isAllowed(ip("8.8.8.8"), true))
+        // The same range on mobile data is not Tailscale.
+        assertNull(JamNetwork.pickTailscale(listOf("rmnet0" to guest)))
+        assertEquals(guest, JamNetwork.pickTailscale(listOf("rmnet0" to ip("100.70.0.1"), "tun0" to guest)))
+    }
+
+    @Test
     fun eachGuestHasAnUploadLimit() {
         val session = JamSession("Host")
         repeat(JamSession.MAX_SONGS_PER_GUEST) { assertEquals(true, session.reserveUpload("a")) }

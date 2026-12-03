@@ -86,7 +86,8 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
         binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         binding.startEmpty.setOnClickListener { start(emptyList()) }
         binding.startFromPlaylist.setOnClickListener { choosePlaylist() }
-        binding.share.setOnClickListener { share() }
+        binding.share.setOnClickListener { shownLink?.let(::share) }
+        binding.shareLocal.setOnClickListener { localLink()?.let(::share) }
         binding.controlGroup.setOnCheckedStateChangeListener { group, _ ->
             val control = when (group.checkedChipId) {
                 R.id.controlNone -> JamControl.NONE
@@ -97,6 +98,10 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
             val votes = Jam.session?.votes
             // Setting the same mode again would drop the votes in progress.
             if (votes != null && votes.control != control) votes.control = control
+        }
+        binding.allowRemote.setOnCheckedChangeListener { _, checked ->
+            Jam.session?.remote = checked
+            render()
         }
         binding.allowListening.setOnCheckedChangeListener { _, checked ->
             Jam.session?.listening = checked
@@ -449,8 +454,14 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
         render()
     }
 
-    private fun share() {
-        val link = shownLink ?: return
+    /** The link for guests on the same network, whatever the QR code shows. */
+    private fun localLink(): String? {
+        val session = Jam.session ?: return null
+        val address = JamNetwork.localAddress()?.hostAddress ?: return null
+        return if (Jam.port == 0) null else "http://$address:${Jam.port}/?code=${session.code}"
+    }
+
+    private fun share(link: String) {
         val send = Intent(Intent.ACTION_SEND)
             .setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, link)
@@ -494,6 +505,24 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
         }
         if (binding.controlGroup.checkedChipId != chip) binding.controlGroup.check(chip)
 
+        binding.allowRemote.isChecked = session.remote
+        binding.remoteHint.isVisible = session.remote
+        // Only useful when the main link is the Tailscale one.
+        binding.shareLocal.isVisible = session.remote &&
+            JamNetwork.tailscaleAddress() != null && localLink() != null
+        if (session.remote) {
+            val address = JamNetwork.tailscaleAddress()
+            // Those on the spot do not need Tailscale: give them the local address too.
+            val local = JamNetwork.localAddress()?.hostAddress
+            binding.remoteHint.show(
+                when {
+                    address == null -> getString(R.string.jam_remote_off)
+                    local == null -> getString(R.string.jam_remote_on)
+                    else -> getString(R.string.jam_remote_on) + "\n" +
+                        getString(R.string.jam_remote_nearby, "$local:${Jam.port}")
+                }
+            )
+        }
         binding.allowListening.isChecked = session.listening
         binding.allowDownloads.isChecked = session.downloads
         val offered = session.catalogue.name.ifEmpty { getString(R.string.jam_catalogue_none) }

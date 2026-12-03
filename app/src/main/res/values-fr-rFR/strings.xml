@@ -587,4 +587,9 @@
     <string name="jam_summary">Morceaux joués : %1$d</string>
     <string name="jam_keep">Garder les morceaux (%1$d) et terminer</string>
     <string name="jam_kept">Morceaux enregistrés dans Music/Jam : %1$d</string>
+    <string name="jam_remote">Invités à distance (Tailscale)</string>
+    <string name="jam_remote_off">Tailscale n’est pas connecté sur ce téléphone : le QR code ne marche que sur place.</string>
+    <string name="jam_remote_on">Le QR code et le lien passent par Tailscale, pour les invités qui l’ont.</string>
+    <string name="jam_remote_nearby">Sur place, sans Tailscale : %1$s avec le même code.</string>
+    <string name="jam_share_local">Partager le lien du réseau local</string>
 </resources>

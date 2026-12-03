@@ -16,7 +16,7 @@ class JamServer(
 
     override fun serve(request: IHTTPSession): Response {
         val remote = runCatching { InetAddress.getByName(request.remoteIpAddress) }.getOrNull()
-        if (remote == null || !JamNetwork.isLocal(remote)) return error(Response.Status.FORBIDDEN)
+        if (remote == null || !JamNetwork.isAllowed(remote, session.remote)) return error(Response.Status.FORBIDDEN)
         if (request.method == Method.GET && request.uri == "/") {
             return respond(Response.Status.OK, "text/html", page)
         }
@@ -107,6 +107,10 @@ class JamServer(
         if (request.uri == "/api/qr") return qr(request.headers["host"].orEmpty())
         val id = params["id"]?.toLongOrNull() ?: return error(Response.Status.BAD_REQUEST)
         if (request.uri == "/api/cover") return cover(id)
+        if (request.uri == "/api/lyrics") {
+            if (session.tracks.none { it.id == id }) return error(Response.Status.NOT_FOUND)
+            return json(JSONObject().put("text", session.lyrics(id).orEmpty().take(MAX_LYRICS)))
+        }
         val all = session.tracks
         val current = all.getOrNull(session.currentIndex)?.id
         val allowed = if (request.uri == "/api/audio") {
@@ -306,7 +310,8 @@ class JamServer(
     private companion object {
         const val MAX_FORM = 4096L
         val CONTROLS = setOf("/api/skip", "/api/choose", "/api/previous", "/api/pause")
-        val MEDIA = setOf("/api/audio", "/api/download", "/api/zip", "/api/cover", "/api/queue", "/api/catalogue", "/api/qr")
+        val MEDIA = setOf("/api/audio", "/api/download", "/api/zip", "/api/cover", "/api/queue", "/api/catalogue", "/api/qr", "/api/lyrics")
+        const val MAX_LYRICS = 20_000
         val ADDRESS = Regex("[0-9.]{7,15}(:[0-9]{1,5})?|localhost(:[0-9]{1,5})?")
         const val MAX_ZIP = 200
         const val MAX_QUEUE = 5000

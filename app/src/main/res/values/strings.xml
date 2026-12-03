@@ -610,4 +610,9 @@
     <string name="jam_summary">Songs played: %1$d</string>
     <string name="jam_keep">Keep songs (%1$d) and end</string>
     <string name="jam_kept">Songs saved to Music/Jam: %1$d</string>
+    <string name="jam_remote">Guests from elsewhere (Tailscale)</string>
+    <string name="jam_remote_off">Tailscale is not connected on this phone: the QR code only works nearby.</string>
+    <string name="jam_remote_on">The QR code and the link use Tailscale, for guests who have it.</string>
+    <string name="jam_remote_nearby">Nearby, without Tailscale: %1$s with the same code.</string>
+    <string name="jam_share_local">Share the local network link</string>
 </resources>

@@ -41,6 +41,7 @@ import code.name.monkey.retromusic.tags.TagsCommentsDialog
 import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.EXTRA_ALBUM_ID
 import code.name.monkey.retromusic.EXTRA_ARTIST_ID
+import code.name.monkey.retromusic.tags.openSongArtist
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
@@ -421,7 +422,10 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
 
 fun goToArtist(activity: Activity) {
     if (activity !is MainActivity) return
-    val song = MusicPlayerRemote.currentSong
+    openSongArtist(activity, MusicPlayerRemote.currentSong) { openArtist(activity, it) }
+}
+
+private fun openArtist(activity: MainActivity, artistId: Long) {
     activity.apply {
 
         // Remove exit transition of current fragment so
@@ -436,7 +440,7 @@ fun goToArtist(activity: Activity) {
 
         findNavController(R.id.fragment_container).navigate(
             R.id.artistDetailsFragment,
-            bundleOf(EXTRA_ARTIST_ID to song.artistId)
+            bundleOf(EXTRA_ARTIST_ID to artistId)
         )
     }
 }

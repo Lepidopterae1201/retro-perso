@@ -273,6 +273,26 @@
                 </com.google.android.material.chip.ChipGroup>
 
                 <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/allowRemote"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/jam_remote" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/remoteHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/shareLocal"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:text="@string/jam_share_local"
+                    android:visibility="gone" />
+
+                <com.google.android.material.checkbox.MaterialCheckBox
                     android:id="@+id/allowListening"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

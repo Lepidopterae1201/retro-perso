@@ -23,6 +23,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.navigation.findNavController
 import code.name.monkey.retromusic.EXTRA_ALBUM_ID
 import code.name.monkey.retromusic.EXTRA_ARTIST_ID
+import code.name.monkey.retromusic.tags.openSongArtist
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
@@ -121,10 +122,12 @@ object SongMenuHelper : KoinComponent {
                 return true
             }
             R.id.action_go_to_artist -> {
-                activity.findNavController(R.id.fragment_container).navigate(
-                    R.id.artistDetailsFragment,
-                    bundleOf(EXTRA_ARTIST_ID to song.artistId)
-                )
+                openSongArtist(activity, song) {
+                    activity.findNavController(R.id.fragment_container).navigate(
+                        R.id.artistDetailsFragment,
+                        bundleOf(EXTRA_ARTIST_ID to it)
+                    )
+                }
                 return true
             }
             R.id.action_add_to_blacklist -> {
