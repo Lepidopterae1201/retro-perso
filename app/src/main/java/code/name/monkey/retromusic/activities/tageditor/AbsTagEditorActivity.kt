@@ -27,6 +27,10 @@ import android.provider.MediaStore
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.TextView
 import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
 import androidx.activity.result.ActivityResultLauncher
@@ -40,6 +44,13 @@ import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.R.drawable
 import code.name.monkey.retromusic.activities.base.AbsBaseActivity
+import code.name.monkey.retromusic.coversonline.CoverResult
+import code.name.monkey.retromusic.coversonline.CoverSearch
+import code.name.monkey.retromusic.extensions.showToast
+import com.bumptech.glide.Glide
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import code.name.monkey.retromusic.extensions.accentColor
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.hideSoftKeyboard
@@ -90,6 +101,7 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
                         0 -> startImagePicker()
                         1 -> searchImageOnWeb()
                         2 -> deleteImage()
+                        3 -> searchCoverOnline()
                     }
                 }
                 .setNegativeButton(R.string.action_cancel, null)
@@ -263,7 +275,8 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
         items = listOf(
             getString(R.string.pick_from_local_storage),
             getString(R.string.web_search),
-            getString(R.string.remove_cover)
+            getString(R.string.remove_cover),
+            getString(R.string.cover_search_online)
         )
         editorImage.setOnClickListener { show }
     }
@@ -277,6 +290,54 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
     protected abstract fun searchImageOnWeb()
 
     protected abstract fun deleteImage()
+
+    /** Album, song title (may be empty) and artist, as typed in the fields. */
+    protected abstract fun coverQuery(): Triple<String, String, String>
+
+    /** The chosen picture is previewed like a local one: nothing is written before saving. */
+    private fun searchCoverOnline() {
+        val (album, song, artist) = coverQuery()
+        showToast(R.string.lyrics_searching)
+        lifecycleScope.launch {
+            val results = try {
+                withContext(Dispatchers.IO) { CoverSearch.search(album, song, artist) }
+            } catch (e: IOException) {
+                showToast(R.string.cover_search_failed)
+                return@launch
+            }
+            if (results.isEmpty()) {
+                showToast(R.string.cover_not_found)
+                return@launch
+            }
+            MaterialAlertDialogBuilder(this@AbsTagEditorActivity)
+                .setTitle(R.string.cover_search_online)
+                .setAdapter(coverAdapter(results)) { _, index ->
+                    loadImageFromFile(Uri.parse(results[index].image))
+                }
+                .setNegativeButton(R.string.action_cancel, null)
+                .show()
+                .colorButtons()
+        }
+    }
+
+    private fun coverAdapter(results: List<CoverResult>) =
+        object : ArrayAdapter<CoverResult>(this, R.layout.item_cover_result, results) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val view = convertView
+                    ?: layoutInflater.inflate(R.layout.item_cover_result, parent, false)
+                val result = results[position]
+                view.findViewById<TextView>(R.id.name).text =
+                    listOf(result.title, result.artist, result.year)
+                        .filter { it.isNotBlank() }.joinToString("\n")
+                // Albums without a picture keep the default one.
+                Glide.with(this@AbsTagEditorActivity)
+                    .load(result.thumbnail)
+                    .placeholder(drawable.default_audio_art)
+                    .error(drawable.default_audio_art)
+                    .into(view.findViewById(R.id.cover))
+                return view
+            }
+        }
 
     private fun setUpFab() {
         saveFab.accentColor()

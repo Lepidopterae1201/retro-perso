@@ -35,6 +35,16 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.databinding.FragmentLyricsBinding
 import code.name.monkey.retromusic.extensions.accentColor
+import code.name.monkey.retromusic.extensions.colorButtons
+import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.lyricsonline.LrcLib
+import code.name.monkey.retromusic.lyricsonline.LyricsResult
+import code.name.monkey.retromusic.lyricsonline.SavedLyrics
+import code.name.monkey.retromusic.tags.ArtistSettings
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import code.name.monkey.retromusic.extensions.materialDialog
 import code.name.monkey.retromusic.extensions.openUrl
 import code.name.monkey.retromusic.extensions.uri
@@ -189,10 +199,63 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     }
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == R.id.action_search) {
-            openUrl(googleSearchLrcUrl)
+        when (item.itemId) {
+            R.id.action_search -> searchOnline()
+            R.id.action_search_web -> openUrl(googleSearchLrcUrl)
+            R.id.action_remove_lyrics -> {
+                SavedLyrics.remove(song)
+                loadLyrics()
+            }
         }
         return false
+    }
+
+    /** Only runs when asked: the title and the artist are sent to lrclib.net. */
+    private fun searchOnline() {
+        val song = song
+        if (song.id == -1L) return
+        showToast(R.string.lyrics_searching)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val artist = ArtistSettings.splitter()(song.artistName, song.title).first()
+            val results = try {
+                withContext(Dispatchers.IO) { LrcLib.search(song.title, artist, song.duration) }
+            } catch (e: IOException) {
+                showToast(R.string.lyrics_search_failed)
+                return@launch
+            }
+            if (results.isEmpty()) {
+                showToast(R.string.no_lyrics_found)
+                return@launch
+            }
+            val names = results.map {
+                val kind = getString(
+                    if (it.synced != null) R.string.synced_lyrics else R.string.normal_lyrics
+                )
+                val length = "%d:%02d".format(it.duration / 60, it.duration % 60)
+                "${it.title} — ${it.artist}\n$length · $kind"
+            }
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.lyrics_search_online)
+                .setItems(names.toTypedArray()) { _, index -> preview(song, results[index]) }
+                .setNegativeButton(R.string.action_cancel, null)
+                .create()
+                .colorButtons()
+                .show()
+        }
+    }
+
+    private fun preview(song: Song, result: LyricsResult) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(result.title)
+            .setMessage(result.plain ?: result.synced)
+            .setPositiveButton(R.string.save) { _, _ ->
+                SavedLyrics.save(song, result)
+                if (_binding != null) loadLyrics()
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .create()
+            .colorButtons()
+            .show()
     }
 
     @SuppressLint("CheckResult")
@@ -261,7 +324,10 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                 prefill = content,
                 inputType = InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_CLASS_TEXT
             ) { _, input ->
-                if (VersionUtils.hasR()) {
+                val saved = LyricUtil.getSyncedLyricsFile(song)?.takeIf(SavedLyrics::isSaved)
+                if (saved != null) {
+                    saved.writeText(input.toString())
+                } else if (VersionUtils.hasR()) {
                     syncedLyrics = input.toString()
                     val lrcFile = LyricUtil.getSyncedLyricsFile(song)
                     if (lrcFile?.exists() == true) {
@@ -312,9 +378,10 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             e.printStackTrace()
             ""
         }
-        binding.normalLyrics.isVisible = !lyrics.isNullOrEmpty()
-        binding.noLyricsFound.isVisible = lyrics.isNullOrEmpty()
-        binding.normalLyrics.text = lyrics
+        val shown = SavedLyrics.plain(song) ?: lyrics
+        binding.normalLyrics.isVisible = !shown.isNullOrEmpty()
+        binding.noLyricsFound.isVisible = shown.isNullOrEmpty()
+        binding.normalLyrics.text = shown
     }
 
     /**
@@ -337,7 +404,8 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     }
 
     private fun loadLyrics() {
-        lyricsType = if (!loadLRCLyrics()) {
+        // Plain lyrics picked online replace the timed ones of the file.
+        lyricsType = if (SavedLyrics.plain(song) != null || !loadLRCLyrics()) {
             binding.lyricsView.isVisible = false
             loadNormalLyrics()
             LyricsType.NORMAL_LYRICS

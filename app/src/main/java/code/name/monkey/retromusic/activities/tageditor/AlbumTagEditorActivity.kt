@@ -123,6 +123,10 @@ class AlbumTagEditorActivity : AbsTagEditorActivity<ActivityAlbumTagEditorBindin
         searchWebFor(binding.albumText.text.toString(), binding.albumArtistText.text.toString())
     }
 
+    override fun coverQuery() = Triple(
+        binding.albumText.text.toString(), "", binding.albumArtistText.text.toString()
+    )
+
     override fun deleteImage() {
         setImageBitmap(
             BitmapFactory.decodeResource(resources, R.drawable.default_audio_art),

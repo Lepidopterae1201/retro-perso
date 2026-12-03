@@ -24,6 +24,17 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuItem
+import android.widget.TextView
+import androidx.lifecycle.lifecycleScope
+import code.name.monkey.retromusic.musicbrainz.TrackInfo
+import code.name.monkey.retromusic.musicbrainz.TrackSearch
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.core.widget.doAfterTextChanged
@@ -123,6 +134,12 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         searchWebFor(binding.songText.text.toString(), binding.artistText.text.toString())
     }
 
+    override fun coverQuery() = Triple(
+        binding.albumText.text.toString(),
+        binding.songText.text.toString(),
+        binding.artistText.text.toString()
+    )
+
     override fun deleteImage() {
         setImageBitmap(
             BitmapFactory.decodeResource(resources, R.drawable.default_audio_art),
@@ -204,7 +221,84 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             })
     }
 
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(Menu.NONE, MENU_COMPLETE, Menu.NONE, R.string.metadata_search)
+        return super.onCreateOptionsMenu(menu)
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId != MENU_COMPLETE) return super.onOptionsItemSelected(item)
+        searchMetadata()
+        return true
+    }
+
+    /** Only proposes: the user picks a result, then field by field, then saves. */
+    private fun searchMetadata() {
+        val title = binding.songText.text.toString()
+        val artist = binding.artistText.text.toString()
+        showToast(R.string.lyrics_searching)
+        lifecycleScope.launch {
+            val results = try {
+                withContext(Dispatchers.IO) {
+                    TrackSearch.search(title, artist, songRepository.song(id).duration)
+                }
+            } catch (e: IOException) {
+                showToast(R.string.metadata_search_failed)
+                return@launch
+            }
+            if (results.isEmpty()) {
+                showToast(R.string.metadata_not_found)
+                return@launch
+            }
+            val names = results.map {
+                listOf(it.title + " — " + it.artist, listOf(it.album, it.year)
+                    .filter(String::isNotBlank).joinToString(" · ")).joinToString("\n")
+            }
+            MaterialAlertDialogBuilder(this@SongTagEditorActivity)
+                .setTitle(R.string.metadata_search)
+                .setItems(names.toTypedArray()) { _, index -> chooseFields(results[index]) }
+                .setNegativeButton(R.string.action_cancel, null)
+                .show()
+                .colorButtons()
+        }
+    }
+
+    private fun chooseFields(info: TrackInfo) {
+        // Only what MusicBrainz knows and differs from the fields.
+        val changes = listOf(
+            Triple(R.string.metadata_title, binding.songText as TextView, info.title),
+            Triple(R.string.artist, binding.artistText as TextView, info.artist),
+            Triple(R.string.album, binding.albumText as TextView, info.album),
+            Triple(R.string.album_artist, binding.albumArtistText as TextView, info.albumArtist),
+            Triple(R.string.year, binding.yearText as TextView, info.year),
+            Triple(R.string.metadata_track, binding.trackNumberText as TextView, info.track),
+        ).filter { (_, field, value) -> value.isNotBlank() && field.text.toString() != value }
+        if (changes.isEmpty()) {
+            showToast(R.string.metadata_nothing_new)
+            return
+        }
+        val labels = changes.map { (label, field, value) ->
+            getString(label) + " : " + field.text.toString().ifBlank { "—" } + " → " + value
+        }
+        // Empty fields are ticked: filling them overwrites nothing.
+        val chosen = BooleanArray(changes.size) { changes[it].second.text.isNullOrBlank() }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.metadata_choose)
+            .setMultiChoiceItems(labels.toTypedArray(), chosen) { _, index, checked ->
+                chosen[index] = checked
+            }
+            .setPositiveButton(R.string.metadata_apply) { _, _ ->
+                changes.forEachIndexed { index, (_, field, value) ->
+                    if (chosen[index]) field.text = value
+                }
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+            .colorButtons()
+    }
+
     companion object {
+        private const val MENU_COMPLETE = 1
         val TAG: String = SongTagEditorActivity::class.java.simpleName
     }
 

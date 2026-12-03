@@ -592,4 +592,20 @@
     <string name="jam_remote_on">Le QR code et le lien passent par Tailscale, pour les invités qui l’ont.</string>
     <string name="jam_remote_nearby">Sur place, sans Tailscale : %1$s avec le même code.</string>
     <string name="jam_share_local">Partager le lien du réseau local</string>
+    <string name="lyrics_search_online">Chercher les paroles en ligne</string>
+    <string name="lyrics_search_web">Chercher sur le web</string>
+    <string name="lyrics_remove_online">Retirer les paroles téléchargées</string>
+    <string name="lyrics_searching">Recherche…</string>
+    <string name="lyrics_search_failed">Impossible de joindre le site de paroles.</string>
+    <string name="cover_search_online">Chercher une pochette en ligne</string>
+    <string name="cover_search_failed">Impossible de joindre le site de pochettes.</string>
+    <string name="cover_not_found">Aucun album trouvé.</string>
+    <string name="metadata_search">Compléter avec MusicBrainz</string>
+    <string name="metadata_search_failed">Impossible de joindre MusicBrainz.</string>
+    <string name="metadata_not_found">Aucun morceau trouvé.</string>
+    <string name="metadata_nothing_new">Rien de nouveau à ajouter.</string>
+    <string name="metadata_choose">Champs à remplacer</string>
+    <string name="metadata_apply">Mettre dans les champs</string>
+    <string name="metadata_title">Titre</string>
+    <string name="metadata_track">Numéro de piste</string>
 </resources>

@@ -14,6 +14,7 @@
 package code.name.monkey.retromusic.util
 
 import android.util.Log
+import code.name.monkey.retromusic.lyricsonline.SavedLyrics
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.model.lyrics.AbsSynchronizedLyrics
 import org.jaudiotagger.audio.AudioFileIO
@@ -148,6 +149,8 @@ object LyricUtil {
     }
 
     fun getSyncedLyricsFile(song: Song): File? {
+        // Lyrics picked online by the user come first.
+        SavedLyrics.synced(song)?.let { return it }
         return when {
             isLrcOriginalFileExist(song.data) -> {
                 getLocalLyricOriginalFile(song.data)

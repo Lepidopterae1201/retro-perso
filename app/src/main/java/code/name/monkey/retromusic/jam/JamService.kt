@@ -24,6 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.uri
+import code.name.monkey.retromusic.lyricsonline.SavedLyrics
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.MusicService
@@ -113,7 +114,9 @@ class JamService : Service() {
     }
 
     /** Same sources as the player: an .lrc file first, then the file's own lyrics. */
-    private fun readLyrics(id: Long): String? = runCatching {
+    private fun readLyrics(id: Long): String? = rawLyrics(id)?.let(JamText::repair)
+
+    private fun rawLyrics(id: Long): String? = runCatching {
         val song = songs[id] ?: return null
         val timed = if (song.isJamGuestSong) {
             null
@@ -121,6 +124,7 @@ class JamService : Service() {
             LyricUtil.getSyncedLyricsFile(song)?.let(LyricUtil::getStringFromLrc)
         }
         timed?.ifBlank { null }
+            ?: SavedLyrics.plain(song)
             ?: AudioFileIO.read(File(song.data)).tagOrCreateDefault.getFirst(FieldKey.LYRICS)
                 .ifBlank { null }
     }.getOrNull()
@@ -254,7 +258,8 @@ class JamService : Service() {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(file.path)
-            fun read(key: Int) = retriever.extractMetadata(key)?.trim()?.ifEmpty { null }
+            fun read(key: Int) =
+                retriever.extractMetadata(key)?.trim()?.ifEmpty { null }?.let(JamText::repair)
             val duration = read(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
             val audio = read(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null
             val video = read(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) != null
@@ -262,7 +267,7 @@ class JamService : Service() {
             Song(
                 id = JamSongs.newId(),
                 title = read(MediaMetadataRetriever.METADATA_KEY_TITLE)
-                    ?: name.substringBeforeLast('.'),
+                    ?: JamText.repair(name.substringBeforeLast('.')),
                 trackNumber = 0,
                 year = 0,
                 duration = duration,

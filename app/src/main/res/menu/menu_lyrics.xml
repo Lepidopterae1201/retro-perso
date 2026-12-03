@@ -4,6 +4,14 @@
     <item
         android:id="@+id/action_search"
         android:icon="@drawable/ic_search"
-        android:title="@string/action_search"
+        android:title="@string/lyrics_search_online"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_search_web"
+        android:title="@string/lyrics_search_web"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_remove_lyrics"
+        android:title="@string/lyrics_remove_online"
+        app:showAsAction="never" />
 </menu>

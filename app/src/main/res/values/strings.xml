@@ -615,4 +615,20 @@
     <string name="jam_remote_on">The QR code and the link use Tailscale, for guests who have it.</string>
     <string name="jam_remote_nearby">Nearby, without Tailscale: %1$s with the same code.</string>
     <string name="jam_share_local">Share the local network link</string>
+    <string name="lyrics_search_online">Search lyrics online</string>
+    <string name="lyrics_search_web">Search on the web</string>
+    <string name="lyrics_remove_online">Remove downloaded lyrics</string>
+    <string name="lyrics_searching">Searching…</string>
+    <string name="lyrics_search_failed">The lyrics site cannot be reached.</string>
+    <string name="cover_search_online">Search a cover online</string>
+    <string name="cover_search_failed">The cover site cannot be reached.</string>
+    <string name="cover_not_found">No album found.</string>
+    <string name="metadata_search">Complete with MusicBrainz</string>
+    <string name="metadata_search_failed">MusicBrainz cannot be reached.</string>
+    <string name="metadata_not_found">No song found.</string>
+    <string name="metadata_nothing_new">Nothing new to add.</string>
+    <string name="metadata_choose">Fields to replace</string>
+    <string name="metadata_apply">Put in the fields</string>
+    <string name="metadata_title">Title</string>
+    <string name="metadata_track">Track number</string>
 </resources>
