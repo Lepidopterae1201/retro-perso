@@ -1,3 +1,15 @@
+# Retro Perso
+
+Version personnelle de Retro Music : tags, commentaires, marqueurs, statistiques, artistes multiples et Jam (musique à plusieurs).
+
+**[Télécharger la dernière version (APK Android)](https://github.com/Lepidopterae1201/retro-perso/releases/latest/download/retro-perso.apk)**
+
+Pour rejoindre un Jam, rien à installer : un navigateur suffit. Le code source de chaque version publiée est celui de son étiquette, sous licence GPL v3.
+
+---
+
+*Le reste de cette page est le README du projet d'origine.*
+
 <p align="center">
   <a href="https://retromusic.app">
     <img src="app\src\main\ic_launcher-web.png" height="128">
