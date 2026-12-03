@@ -110,4 +110,60 @@ class JamServerTest {
         assertEquals(listOf<JamAction>(JamAction.Skip(1)), actions)
         assertEquals(401, call("/api/skip", "code=${session.code}&token=x&id=1").first)
     }
+
+    private fun join(name: String) =
+        JSONObject(call("/api/join", "code=${session.code}&name=$name").second).getString("token")
+
+    private fun get(path: String, range: String? = null): HttpURLConnection {
+        val connection = URL("http://127.0.0.1:${server.listeningPort}$path")
+            .openConnection() as HttpURLConnection
+        range?.let { connection.setRequestProperty("Range", it) }
+        return connection
+    }
+
+    @Test
+    fun listeningAndDownloadingNeedTheHost() {
+        val token = join("Zoe")
+        session.currentIndex = 0
+        session.audio = { JamAudio("é.mp3", 10) { "0123456789".byteInputStream() } }
+        val query = "code=${session.code}&token=$token&id=1"
+        assertEquals(403, get("/api/audio?$query").responseCode)
+        assertEquals(403, get("/api/download?$query").responseCode)
+        assertEquals(403, get("/api/zip?$query").responseCode)
+
+        session.listening = true
+        val part = get("/api/audio?$query", "bytes=2-5")
+        assertEquals(206, part.responseCode)
+        assertEquals("bytes 2-5/10", part.getHeaderField("Content-Range"))
+        assertEquals("2345", part.inputStream.bufferedReader().readText())
+
+        session.downloads = true
+        val file = get("/api/download?$query")
+        assertEquals("0123456789", file.inputStream.bufferedReader().readText())
+        assertTrue(file.getHeaderField("Content-Disposition").endsWith("%C3%A9.mp3"))
+        val zip = java.util.zip.ZipInputStream(get("/api/zip?$query").inputStream)
+        assertEquals("01 - é.mp3", zip.nextEntry.name)
+        assertEquals("0123456789", zip.readBytes().decodeToString())
+    }
+
+    @Test
+    fun guestsCanKeepTheirSongs() {
+        val owner = join("Ana")
+        val other = join("Bob")
+        session.downloads = true
+        session.owners[1] = "Ana"
+        call("/api/share", "code=${session.code}&token=$owner&allow=false")
+        assertEquals(false, session.mayDownload(1, "Bob"))
+        assertTrue(session.mayDownload(1, "Ana"))
+        assertEquals(403, get("/api/download?code=${session.code}&token=$other&id=1").responseCode)
+    }
+
+    @Test
+    fun guestsChat() {
+        val token = join("Zoe")
+        val text = URLEncoder.encode("coucou 👻", "UTF-8")
+        call("/api/say", "code=${session.code}&token=$token&text=$text")
+        val state = JSONObject(call("/api/state?code=${session.code}&token=$token&since=0").second)
+        assertEquals("coucou 👻", state.getJSONArray("messages").getJSONObject(0).getString("text"))
+    }
 }

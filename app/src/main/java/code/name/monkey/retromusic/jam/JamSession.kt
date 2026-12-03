@@ -28,6 +28,34 @@ class JamSession(val hostName: String) {
     @Volatile
     var playing: Boolean = false
 
+    val chat = JamChat()
+
+    /** Both are off until the host turns them on. */
+    @Volatile
+    var listening = false
+
+    @Volatile
+    var downloads = false
+
+    /** Guests who do not want their songs downloaded by the others. */
+    val keptPrivate: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** Position in the current song, as read at [positionAt]. */
+    @Volatile
+    var position = 0L
+
+    @Volatile
+    var positionAt = 0L
+
+    /** Gives the bytes of a song of the playlist; set by the service. */
+    @Volatile
+    var audio: (Long) -> JamAudio? = { null }
+
+    fun mayDownload(songId: Long, guest: String): Boolean {
+        val owner = owners[songId]
+        return downloads && (owner == null || owner == guest || owner !in keptPrivate)
+    }
+
     val votes = JamVotes()
 
     /** Songs moved up by a vote: guests' new songs queue after them. */

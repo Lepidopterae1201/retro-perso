@@ -591,4 +591,10 @@
     <string name="jam_control_none">None</string>
     <string name="jam_control_vote">By vote</string>
     <string name="jam_control_free">Free</string>
+    <string name="jam_listening">Guests can listen on their device</string>
+    <string name="jam_downloads">Guests can download the music</string>
+    <string name="jam_chat">Chat</string>
+    <string name="jam_no_message">No message yet.</string>
+    <string name="jam_message_hint">Your message</string>
+    <string name="jam_send">Send</string>
 </resources>

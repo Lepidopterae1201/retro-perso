@@ -7,17 +7,32 @@
 <style>
   body { margin: 0; background: #121212; color: #eee; font-family: system-ui, sans-serif; }
   main { max-width: 600px; margin: auto; padding: 16px; }
-  input, button { font: inherit; box-sizing: border-box; width: 100%; padding: 12px; border-radius: 24px; border: 1px solid #555; }
+  input, button, .button { font: inherit; box-sizing: border-box; width: 100%; padding: 12px; border-radius: 24px; border: 1px solid #555; }
   input { background: #1e1e1e; color: #eee; margin-bottom: 8px; }
-  button { background: #8ab4f8; color: #102a4c; border: 0; font-weight: bold; }
+  input[type=checkbox] { width: auto; }
+  input[type=range] { padding: 0; }
+  button, .button { display: block; text-align: center; text-decoration: none; background: #8ab4f8; color: #102a4c; border: 0; font-weight: bold; cursor: pointer; margin-bottom: 8px; }
   li { list-style: none; padding: 10px 12px; border-radius: 12px; }
   li.current { background: #2a3550; }
+  li button, li a { display: inline-block; width: auto; padding: 6px 14px; margin: 6px 6px 0 0; border-radius: 24px; background: #2c2c2c; color: #8ab4f8; text-decoration: none; font-weight: bold; }
   ul { padding: 0; }
   small { display: block; color: #aaa; }
-  .add { display: block; text-align: center; padding: 12px; border-radius: 24px; background: #8ab4f8; color: #102a4c; font-weight: bold; cursor: pointer; }
-  li button { width: auto; padding: 6px 14px; margin-top: 6px; background: #2c2c2c; color: #8ab4f8; }
   button.voted { background: #35507a; color: #fff; }
-  [hidden] { display: none; }
+  #messages { height: 180px; overflow-y: auto; background: #1a1a1a; border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; overflow-wrap: anywhere; }
+  #messages p { margin: 4px 0; }
+  #messages b { color: #8ab4f8; }
+  .row { display: flex; gap: 6px; }
+  .row button { margin-bottom: 8px; }
+  #say button { width: auto; flex: none; }
+  .emojis button { background: #1e1e1e; padding: 8px 0; font-size: 1.3em; }
+  .ghost { position: fixed; bottom: 0; font-size: 3em; pointer-events: none; animation: ghost 4s ease-out forwards; }
+  @keyframes ghost {
+    0% { transform: translate(0, 0) scale(.6); opacity: 0; }
+    15% { opacity: .85; }
+    50% { transform: translate(30px, -45vh) scale(1.1); }
+    100% { transform: translate(-20px, -90vh) scale(1.4); opacity: 0; }
+  }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -32,13 +47,40 @@
   <section id="room" hidden>
     <p id="who"></p>
     <p><small id="guests"></small></p>
-    <label class="add">Ajouter un morceau
+
+    <div id="listenBox" hidden>
+      <button id="listen" type="button">🎧 Écouter sur cet appareil</button>
+      <div id="sync" hidden>
+        <label id="volumeBox"><small>Volume sur cet appareil</small>
+          <input id="volume" type="range" min="0" max="100" value="100">
+        </label>
+        <small id="volumeHint" hidden>Règle le volume avec les boutons de ton appareil.</small>
+        <small id="offsetText">Décalage : 0 ms (avance si tu es en retard)</small>
+        <input id="offset" type="range" min="-1500" max="1500" step="50" value="0">
+      </div>
+    </div>
+    <audio id="player" preload="auto"></audio>
+
+    <label class="button">Ajouter un morceau
       <input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" hidden>
     </label>
     <p id="upload" role="status"></p>
-    <button id="skip" type="button" hidden></button>
+
+    <h2>Tchat</h2>
+    <div id="messages"></div>
+    <form id="say" class="row">
+      <input id="text" maxlength="300" placeholder="Ton message" autocomplete="off">
+      <button>Envoyer</button>
+    </form>
+    <div id="emojis" class="row emojis"></div>
+
     <h2>Playlist</h2>
+    <button id="skip" type="button" hidden></button>
     <p><small id="hint"></small></p>
+    <div id="downloadBox" hidden>
+      <a id="zip" class="button">⬇ Tout télécharger</a>
+    </div>
+    <p><label><input id="share" type="checkbox" checked> Les autres peuvent télécharger mes morceaux</label></p>
     <ul id="tracks"></ul>
   </section>
 </main>
@@ -48,12 +90,23 @@ const linkCode = (new URLSearchParams(location.search).get("code") || "").toUppe
 let code = linkCode;
 const key = () => "jam-token-" + code;
 const $ = id => document.getElementById(id);
+const player = $("player");
 let token = null;
+let lastMessage = -1;   // -1 until the first answer: old reactions do not fly again
+let listening = false;
+let playingId = "";
+let lastState = null;
+let lastPlaylist = "";
 // A typed code is remembered, so that reloading the page does not ask for it again.
 try {
   if (!code) code = localStorage.getItem("jam-code") || "";
   token = localStorage.getItem(key());
+  $("offset").value = localStorage.getItem("jam-offset") || 0;
 } catch (e) {}
+
+const address = (path, more) => path + "?" + new URLSearchParams(Object.assign({ code, token }, more));
+const post = (path, more) =>
+  fetch(path, { method: "POST", body: new URLSearchParams(Object.assign({ code, token }, more)) });
 
 function show(joined) {
   $("join").hidden = joined;
@@ -71,17 +124,30 @@ function time(ms) {
 // Asks to skip the current song or to choose another one; the answer is the new state.
 async function ask(action, id) {
   try {
-    const response = await fetch("/api/" + action, { method: "POST", body: new URLSearchParams({ code, token, id }) });
-    if (response.ok) render(await response.json());
+    const response = await post("/api/" + action, { id });
+    if (response.ok) renderPlaylist(await response.json());
   } catch (e) {
     $("message").textContent = "Connexion au Jam perdue…";
   }
 }
 
-// Titles and names come from other people: only ever set them as text.
+// Titles, names and messages come from other people: only ever set them as text.
 function render(state) {
   $("who").textContent = "Jam de " + state.host + " · tu es " + state.you;
   $("guests").textContent = "Participants : " + state.guests.join(", ");
+  renderMessages(state.messages);
+  renderPlaylist(state);
+}
+
+function renderPlaylist(state) {
+  $("share").checked = state.share;
+  $("downloadBox").hidden = !state.downloads;
+  $("zip").href = address("/api/zip");
+  // Rebuilding the list under a finger loses taps: only when something changed.
+  const picture = JSON.stringify([state.tracks, state.control, state.playing, state.needed, state.skipVotes, state.skipVoted, token]);
+  if (picture === lastPlaylist) return;
+  lastPlaylist = picture;
+
   const current = state.tracks.find(track => track.current);
   $("skip").hidden = state.control === "NONE" || !current;
   $("skip").textContent = state.control === "FREE" ? "Passer ce morceau"
@@ -105,6 +171,12 @@ function render(state) {
       button.onclick = () => ask("choose", track.id);
       li.append(button);
     }
+    if (track.download) {
+      const link = document.createElement("a");
+      link.textContent = "⬇ Télécharger";
+      link.href = address("/api/download", { id: track.id });
+      li.append(link);
+    }
     return li;
   });
   if (!items.length) {
@@ -115,25 +187,162 @@ function render(state) {
   $("tracks").replaceChildren(...items);
 }
 
+function ghost(emoji) {
+  const span = document.createElement("span");
+  span.className = "ghost";
+  span.textContent = emoji;
+  span.style.left = (5 + Math.random() * 75) + "vw";
+  span.addEventListener("animationend", () => span.remove());
+  document.body.append(span);
+}
+
+function renderMessages(messages) {
+  const first = lastMessage < 0;
+  const box = $("messages");
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  for (const message of messages) {
+    if (message.number <= lastMessage) continue;
+    lastMessage = message.number;
+    const line = document.createElement("p");
+    const name = document.createElement("b");
+    name.textContent = message.name + " ";
+    line.append(name, message.text);
+    box.append(line);
+    if (message.reaction && !first) ghost(message.text);
+  }
+  if (first && lastMessage < 0) lastMessage = 0;
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+
+// The host's position as a function of this device's clock. Each answer gives a slightly
+// different one, because of the network: keep the middle of the last ones.
+let anchors = [];
+let anchorSong = "";
+let correcting = false;
+let lastSeek = 0;
+
+function measure(state) {
+  const anchor = state.position - state.received;
+  const middle = anchors.length ? median(anchors) : anchor;
+  // Another song, a pause or a jump made by the host: start again.
+  if (state.currentId !== anchorSong || !state.playing || Math.abs(anchor - middle) > 1500) anchors = [];
+  anchorSong = state.currentId;
+  if (state.playing) anchors = anchors.concat(anchor).slice(-7);
+}
+const median = values => values.slice().sort((a, b) => a - b)[Math.floor(values.length / 2)];
+
+// Follows the host: same song, same place, within what a browser allows. Every correction can be
+// heard, so small gaps are left alone.
+function follow() {
+  const state = lastState;
+  if (!listening || !state) return;
+  if (!state.listening || !state.currentId) {
+    player.pause();
+    return;
+  }
+  if (state.currentId !== playingId) {
+    playingId = state.currentId;
+    correcting = false;
+    lastSeek = 0;
+    player.src = address("/api/audio", { id: playingId });
+  }
+  if (!state.playing || !anchors.length) {
+    player.pause();
+    return;
+  }
+  const now = performance.now();
+  const expected = (median(anchors) + now + Number($("offset").value)) / 1000;
+  if (player.paused) player.play().catch(() => {});
+  // Still loading: moving the position now would only make it load again.
+  if (player.readyState < 3 || player.seeking) return;
+  const late = expected - player.currentTime;
+  if (Math.abs(late) > 1 && now - lastSeek > 5000) {
+    lastSeek = now;
+    player.currentTime = Math.max(0, expected);
+    correcting = false;
+  } else if (Math.abs(late) > 0.25) {
+    correcting = true;
+  } else if (Math.abs(late) < 0.05) {
+    correcting = false;
+  }
+  const rate = !correcting ? 1 : late > 0 ? 1.02 : 0.98;
+  if (player.playbackRate !== rate) player.playbackRate = rate;
+}
+setInterval(follow, 500);
+
+// iPhones do not let a page set the volume: say so instead of showing a dead slider.
+player.volume = 0.5;
+const canSetVolume = player.volume === 0.5;
+player.volume = 1;
+$("volumeBox").hidden = !canSetVolume;
+$("volumeHint").hidden = canSetVolume;
+try { $("volume").value = localStorage.getItem("jam-volume") || 100; } catch (e) {}
+const applyVolume = () => { player.volume = $("volume").value / 100; };
+applyVolume();
+$("volume").addEventListener("input", () => {
+  applyVolume();
+  try { localStorage.setItem("jam-volume", $("volume").value); } catch (e) {}
+});
+player.addEventListener("error", () => {
+  if (listening) $("message").textContent = "Cet appareil n'arrive pas à lire ce morceau.";
+});
+
+function setListening(on) {
+  anchors = [];
+  listening = on;
+  playingId = "";
+  $("listen").textContent = on ? "⏹ Arrêter l'écoute" : "🎧 Écouter sur cet appareil";
+  $("sync").hidden = !on;
+  if (!on) {
+    player.pause();
+    player.removeAttribute("src");
+  }
+}
+// Browsers only allow sound after a tap: start it right here.
+$("listen").addEventListener("click", () => {
+  setListening(!listening);
+  follow();
+});
+$("offset").addEventListener("input", () => {
+  $("offsetText").textContent = "Décalage : " + $("offset").value + " ms (avance si tu es en retard)";
+  try { localStorage.setItem("jam-offset", $("offset").value); } catch (e) {}
+});
+
+async function update() {
+  const sent = performance.now();
+  const response = await fetch(address("/api/state", { since: Math.max(0, lastMessage) }));
+  if (!response.ok) return response.status;
+  const state = await response.json();
+  // The answer is about half a round trip old.
+  state.received = (sent + performance.now()) / 2;
+  measure(state);
+  lastState = state;
+  show(true);
+  render(state);
+  $("listenBox").hidden = !state.listening;
+  if (!state.listening && listening) setListening(false);
+  follow();
+  return 200;
+}
+
 async function refresh() {
   if (token) {
     try {
-      const response = await fetch("/api/state?" + new URLSearchParams({ code, token }));
-      if (response.ok) {
-        render(await response.json());
-        show(true);
-        $("message").textContent = "";
+      const status = await update();
+      if (status === 200) {
+        if ($("message").textContent === "Connexion au Jam perdue…") $("message").textContent = "";
       } else {
         // The host started another Jam.
         token = null;
+        setListening(false);
         show(false);
-        $("message").textContent = response.status === 403 ? "Ce Jam est terminé : rescanne le QR code ou tape le nouveau code." : "";
+        $("message").textContent = status === 403 ? "Ce Jam est terminé : rescanne le QR code ou tape le nouveau code." : "";
       }
     } catch (e) {
       $("message").textContent = "Connexion au Jam perdue…";
     }
   }
-  setTimeout(refresh, 2000);
+  setTimeout(refresh, 1000);
 }
 
 const results = {
@@ -155,7 +364,7 @@ $("file").addEventListener("change", () => {
   }
   const request = new XMLHttpRequest();
   const done = text => { $("upload").textContent = text; $("file").disabled = false; $("file").value = ""; };
-  request.open("POST", "/api/upload?" + new URLSearchParams({ code, token, name: file.name }));
+  request.open("POST", address("/api/upload", { name: file.name }));
   request.upload.onprogress = event => {
     if (event.lengthComputable) $("upload").textContent = "Envoi… " + Math.round(100 * event.loaded / event.total) + " %";
   };
@@ -169,6 +378,28 @@ $("file").addEventListener("change", () => {
   $("upload").textContent = "Envoi…";
   request.send(file);
 });
+
+async function say(text) {
+  try {
+    const response = await post("/api/say", { text });
+    return response.ok && (await response.json()).sent;
+  } catch (e) {
+    return false;
+  }
+}
+$("say").addEventListener("submit", async event => {
+  event.preventDefault();
+  const text = $("text").value;
+  if (text.trim() && await say(text)) $("text").value = "";
+});
+for (const emoji of ["❤️", "🔥", "😂", "👏", "🎉", "😍", "😭", "👻"]) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = emoji;
+  button.onclick = () => say(emoji);
+  $("emojis").append(button);
+}
+$("share").addEventListener("change", () => post("/api/share", { allow: $("share").checked }).catch(() => {}));
 
 $("join").addEventListener("submit", async event => {
   event.preventDefault();
@@ -184,9 +415,9 @@ $("join").addEventListener("submit", async event => {
     }
     token = (await response.json()).token;
     try { localStorage.setItem(key(), token); localStorage.setItem("jam-code", code); } catch (e) {}
-    const state = await fetch("/api/state?" + new URLSearchParams({ code, token }));
-    render(await state.json());
-    show(true);
+    lastMessage = -1;
+    $("messages").replaceChildren();
+    await update();
     $("message").textContent = "";
   } catch (e) {
     $("message").textContent = "Connexion au Jam impossible.";

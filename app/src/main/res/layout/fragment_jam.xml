@@ -128,6 +128,18 @@
                         android:text="@string/jam_control_free" />
                 </com.google.android.material.chip.ChipGroup>
 
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/allowListening"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/jam_listening" />
+
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/allowDownloads"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/jam_downloads" />
+
                 <com.google.android.material.textview.MaterialTextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -140,6 +152,49 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/jam_chat"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/messages"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/messageInput"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:hint="@string/jam_message_hint"
+                        android:importantForAutofill="no"
+                        android:imeOptions="actionSend"
+                        android:inputType="textCapSentences"
+                        android:maxLength="300" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/send"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/jam_send" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/emojis"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:layout_width="wrap_content"
@@ -164,4 +219,10 @@
             </LinearLayout>
         </FrameLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <!-- Reactions float above the page without catching touches. -->
+    <FrameLayout
+        android:id="@+id/reactions"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

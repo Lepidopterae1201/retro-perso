@@ -568,4 +568,10 @@
     <string name="jam_control_none">Aucun</string>
     <string name="jam_control_vote">Par vote</string>
     <string name="jam_control_free">Libre</string>
+    <string name="jam_listening">Écoute sur les appareils des invités</string>
+    <string name="jam_downloads">Autoriser le téléchargement</string>
+    <string name="jam_chat">Tchat</string>
+    <string name="jam_no_message">Aucun message pour l’instant.</string>
+    <string name="jam_message_hint">Ton message</string>
+    <string name="jam_send">Envoyer</string>
 </resources>

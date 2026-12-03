@@ -21,6 +21,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.extensions.uri
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.MusicService
@@ -77,23 +78,55 @@ class JamService : Service() {
         }
     }
 
+    /** Songs of the player queue, for the server threads. */
+    @Volatile
+    private var songs: Map<Long, Song> = emptyMap()
+    private var copied: List<Song> = emptyList()
+    private var copiedFor: JamSession? = null
+
+    private fun openSong(id: Long): JamAudio? = runCatching {
+        val song = songs[id] ?: return null
+        val extension = song.data.substringAfterLast('.', "mp3")
+        val name = "${song.title} - ${song.artistName}".replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_")
+            .take(120) + ".$extension"
+        if (song.isJamGuestSong) {
+            val file = File(song.data)
+            if (!file.isFile) return null
+            JamAudio(name, file.length()) { file.inputStream() }
+        } else {
+            val uri = song.uri
+            val length = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1
+            if (length <= 0) return null
+            JamAudio(name, length) { contentResolver.openInputStream(uri) ?: throw IOException() }
+        }
+    }.getOrNull()
+
     // The player may only be read on the main thread: copy what the server needs.
     private val watchPlayer = object : Runnable {
         override fun run() {
             val session = Jam.session
             val music = player
             if (session != null && music != null) {
-                session.tracks = music.playingQueue.map {
-                    JamTrack(
-                        it.id, it.title, it.artistName, it.duration,
-                        session.owners[it.id] ?: session.hostName
-                    )
+                // The queue may hold the whole library: copy it only when it changes.
+                if (session !== copiedFor || music.playingQueue != copied) {
+                    copiedFor = session
+                    copied = ArrayList(music.playingQueue)
+                    songs = copied.associateBy { it.id }
+                    session.tracks = copied.map {
+                        JamTrack(
+                            it.id, it.title, it.artistName, it.duration,
+                            session.owners[it.id] ?: session.hostName
+                        )
+                    }
                 }
                 session.currentIndex = music.position
                 session.votes.onCurrentSong(music.playingQueue.getOrNull(music.position)?.id)
                 session.playing = music.isPlaying
+                session.position = music.songProgressMillis.toLong()
+                session.positionAt = System.currentTimeMillis()
             }
-            handler.postDelayed(this, 1000)
+            // Often enough for listeners to stay close to the host.
+            handler.postDelayed(this, 500)
         }
     }
 
@@ -204,6 +237,7 @@ class JamService : Service() {
         }
         server?.stop()
         session.perform = { action -> handler.post { perform(session, action) } }
+        session.audio = ::openSong
         if (!bound) {
             // Files of a Jam that ended abruptly.
             songsDirectory.deleteRecursively()
