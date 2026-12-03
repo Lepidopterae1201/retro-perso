@@ -22,6 +22,8 @@ import code.name.monkey.retromusic.dialogs.DeleteSongsDialog
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.RealRepository
+import code.name.monkey.retromusic.tags.AddTagDialog
+import code.name.monkey.retromusic.tags.TagRepository
 import code.name.monkey.retromusic.util.MusicUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +55,10 @@ object SongsMenuHelper : KoinComponent {
                             .show(activity.supportFragmentManager, "ADD_PLAYLIST")
                     }
                 }
+                return true
+            }
+            R.id.action_add_tag -> {
+                AddTagDialog.show(activity, get<TagRepository>(), songs)
                 return true
             }
             R.id.action_share -> {

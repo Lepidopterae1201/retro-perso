@@ -58,6 +58,7 @@ class StopWatch {
      */
     fun start() {
         synchronized(this) {
+            if (isRunning) return
             startTime = System.currentTimeMillis()
             isRunning = true
         }
@@ -71,6 +72,7 @@ class StopWatch {
      */
     fun pause() {
         synchronized(this) {
+            if (!isRunning) return
             previousElapsedTime += System.currentTimeMillis() - startTime
             isRunning = false
         }

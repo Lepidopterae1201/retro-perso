@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.service
 
 import code.name.monkey.retromusic.helper.StopWatch
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.tags.ListenStats
 
 class SongPlayCountHelper {
 
@@ -23,13 +24,27 @@ class SongPlayCountHelper {
     var song = Song.emptySong
         private set
 
+    private var listenTaken = false
+
     fun shouldBumpPlayCount(): Boolean {
         return song.duration * 0.5 < stopWatch.elapsedTime
     }
 
-    fun notifySongChanged(song: Song) {
+    /** The current song, once, as soon as it has been played long enough. */
+    fun takeListen(): Song? = synchronized(this) {
+        if (listenTaken || !ListenStats.isSignificant(stopWatch.elapsedTime, song.duration)) {
+            null
+        } else {
+            listenTaken = true
+            song
+        }
+    }
+
+    fun notifySongChanged(song: Song, isPlaying: Boolean) {
         synchronized(this) {
             stopWatch.reset()
+            if (isPlaying) stopWatch.start()
+            listenTaken = false
             this.song = song
         }
     }

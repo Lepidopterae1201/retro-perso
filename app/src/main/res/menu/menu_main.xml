@@ -96,4 +96,10 @@
         android:title="@string/action_cast"
         app:actionProviderClass="androidx.mediarouter.app.MediaRouteActionProvider"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_statistics"
+        android:orderInCategory="11"
+        android:title="@string/statistics"
+        android:icon="@drawable/ic_statistics"
+        app:showAsAction="always" />
 </menu>

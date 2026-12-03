@@ -35,6 +35,7 @@ import code.name.monkey.retromusic.adapter.SearchAdapter
 import code.name.monkey.retromusic.databinding.FragmentSearchBinding
 import code.name.monkey.retromusic.extensions.*
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
+import code.name.monkey.retromusic.tags.TagBrowserDialog
 import code.name.monkey.retromusic.util.PreferenceUtil
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -102,6 +103,9 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
             showData(it)
         }
         setupChips()
+        binding.chipMyTags.setOnClickListener {
+            TagBrowserDialog().show(childFragmentManager, "TAG_BROWSER")
+        }
         postponeEnterTransition()
         view.doOnPreDraw {
             startPostponedEnterTransition()

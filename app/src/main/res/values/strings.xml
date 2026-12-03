@@ -528,4 +528,29 @@
     <string name="try_retro_music_premium" translatable="false" />
     <string name="listing_files" translatable="false" />
 
+    <string name="action_tags_comments">Tags, comments and markers</string>
+    <string name="add_tag">Add a tag</string>
+    <string name="add_comment">Add a comment</string>
+    <string name="edit_comment">Edit comment</string>
+    <string name="delete_tag">Delete this tag everywhere?</string>
+    <string name="my_tags">My tags</string>
+    <string name="no_tags_yet">No tags yet</string>
+    <string name="tag_exists">A tag with this name already exists</string>
+    <string name="comment_with_date">%1$s\n%2$s</string>
+    <string name="add_marker">Add a marker here</string>
+    <string name="marker">Marker</string>
+    <string name="statistics">Listening statistics</string>
+    <string name="period_week">Last 7 days</string>
+    <string name="period_month">Last 30 days</string>
+    <string name="period_year">Last 365 days</string>
+    <string name="period_all">All time</string>
+    <string name="clear_history_confirm">Erase all listening statistics?</string>
+    <string name="no_listens_yet">No listens over this period</string>
+    <string name="unknown_genre">Unknown genre</string>
+    <string name="over_time">Over time</string>
+    <string name="recent_listens">Recent listens</string>
+    <string name="edit_marker">Edit marker</string>
+    <string name="invalid_time">Invalid time</string>
+    <string name="listens_label">listens</string>
+    <string name="listen_time_label">estimated listening time</string>
 </resources>

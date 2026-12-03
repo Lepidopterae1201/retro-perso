@@ -34,6 +34,9 @@
         android:title="@string/action_tag_editor"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_tags_comments"
+        android:title="@string/action_tags_comments" />
+    <item
         android:id="@+id/action_details"
         android:title="@string/action_details"
         app:showAsAction="never" />

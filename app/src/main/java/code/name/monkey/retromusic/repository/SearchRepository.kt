@@ -22,6 +22,7 @@ import code.name.monkey.retromusic.model.Album
 import code.name.monkey.retromusic.model.Artist
 import code.name.monkey.retromusic.model.Genre
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.tags.TagRepository
 
 class RealSearchRepository(
     private val songRepository: SongRepository,
@@ -29,6 +30,7 @@ class RealSearchRepository(
     private val artistRepository: ArtistRepository,
     private val roomRepository: RoomRepository,
     private val genreRepository: GenreRepository,
+    private val tagRepository: TagRepository,
 ) {
     suspend fun searchAll(context: Context, query: String?, filter: Filter): MutableList<Any> {
         val results = mutableListOf<Any>()
@@ -44,6 +46,15 @@ class RealSearchRepository(
             if (songs.isNotEmpty()) {
                 results.add(context.resources.getString(R.string.songs))
                 results.addAll(songs)
+            }
+
+            /** Tags and comments **/
+            if (filter == Filter.SONGS || filter == Filter.NO_FILTER) {
+                val tagged = tagRepository.search(searchString)
+                if (tagged.isNotEmpty()) {
+                    results.add(context.getString(R.string.action_tags_comments))
+                    results.addAll(tagged)
+                }
             }
 
             /** Artists **/

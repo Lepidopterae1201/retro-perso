@@ -56,6 +56,8 @@ import androidx.core.os.BundleCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.media.MediaBrowserServiceCompat
 import androidx.preference.PreferenceManager
+import code.name.monkey.retromusic.tags.TagRepository
+import org.koin.java.KoinJavaComponent.get
 import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.ALBUM_ART_ON_LOCK_SCREEN
 import code.name.monkey.retromusic.BLURRED_ALBUM_ART
@@ -1135,6 +1137,12 @@ class MusicService : MediaBrowserServiceCompat(),
         }
     }
 
+    private fun recordListen() {
+        val song = songPlayCountHelper.takeListen() ?: return
+        // Own scope: must finish even if the service is being destroyed.
+        CoroutineScope(IO).launch { get<TagRepository>(TagRepository::class.java).recordListen(song) }
+    }
+
     private fun handleChangeInternal(what: String) {
         when (what) {
             PLAY_STATE_CHANGED -> {
@@ -1144,6 +1152,7 @@ class MusicService : MediaBrowserServiceCompat(),
                     savePositionInTrack()
                 }
                 songPlayCountHelper.notifyPlayStateChanged(isPlaying)
+                if (!isPlaying) recordListen()
                 playingNotification?.setPlaying(isPlaying)
                 startForegroundOrNotify()
             }
@@ -1168,14 +1177,17 @@ class MusicService : MediaBrowserServiceCompat(),
                 }
                 savePosition()
                 savePositionInTrack()
+                // The player may only be read on the main thread.
+                val playing = isPlaying
                 serviceScope.launch(IO) {
                     val currentSong = currentSong
                     HistoryStore.getInstance(this@MusicService).addSongId(currentSong.id)
+                    recordListen()
                     if (songPlayCountHelper.shouldBumpPlayCount()) {
                         SongPlayCountStore.getInstance(this@MusicService)
                             .bumpPlayCount(songPlayCountHelper.song.id)
                     }
-                    songPlayCountHelper.notifySongChanged(currentSong)
+                    songPlayCountHelper.notifySongChanged(currentSong, playing)
                     storage.saveSong(currentSong)
                 }
             }

@@ -101,6 +101,7 @@ class LibraryFragment : AbsMainActivityFragment(R.layout.fragment_library) {
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.action_statistics -> findNavController().navigate(R.id.statisticsFragment)
             R.id.action_settings -> findNavController().navigate(
                 R.id.settings_fragment,
                 null,

@@ -36,6 +36,7 @@ import code.name.monkey.retromusic.interfaces.IPaletteColorHolder
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.providers.BlacklistStore
 import code.name.monkey.retromusic.repository.RealRepository
+import code.name.monkey.retromusic.tags.TagsCommentsDialog
 import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.RingtoneManager
 import kotlinx.coroutines.CoroutineScope
@@ -102,6 +103,10 @@ object SongMenuHelper : KoinComponent {
                         (activity as IPaletteColorHolder).paletteColor
                     )
                 activity.startActivity(tagEditorIntent)
+                return true
+            }
+            R.id.action_tags_comments -> {
+                TagsCommentsDialog.create(song).show(activity.supportFragmentManager, "TAGS_COMMENTS")
                 return true
             }
             R.id.action_details -> {

@@ -12,6 +12,7 @@ import code.name.monkey.retromusic.helper.BackupContent.*
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.repository.SongRepository
+import code.name.monkey.retromusic.tags.TagRepository
 import code.name.monkey.retromusic.util.getExternalStoragePublicDirectory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,6 +28,7 @@ import java.util.zip.ZipInputStream
 object BackupHelper : KoinComponent {
     private val repository by inject<Repository>()
     private val songRepository by inject<SongRepository>()
+    private val tagRepository by inject<TagRepository>()
 
     suspend fun createBackup(context: Context, name: String) {
         val backupFile =
@@ -39,6 +41,9 @@ object BackupHelper : KoinComponent {
         zipItems.addAll(getSettingsZipItems(context))
         getUserImageZipItems(context)?.let { zipItems.addAll(it) }
         zipItems.addAll(getCustomArtistZipItems(context))
+        val annotations = File(context.cacheDir, ANNOTATIONS_FILE)
+        annotations.writeText(tagRepository.exportJson())
+        zipItems.add(ZipItem(annotations.absolutePath, ANNOTATIONS_FILE))
         zipAll(context, zipItems, backupFile)
         // Clean Cache Playlist Directory
         File(context.filesDir, PLAYLISTS_PATH).deleteRecursively()
@@ -144,7 +149,10 @@ object BackupHelper : KoinComponent {
             ZipInputStream(inputStream).use {
                 var entry = it.nextEntry
                 while (entry != null) {
-                    if (entry.isPlaylistEntry() && contents.contains(PLAYLISTS)) {
+                    if (entry.name == ANNOTATIONS_FILE) {
+                        // Always restored: merging never removes anything.
+                        tagRepository.importJson(it.readBytes().decodeToString())
+                    } else if (entry.isPlaylistEntry() && contents.contains(PLAYLISTS)) {
                         restorePlaylists(it, entry)
                     } else if (entry.isPreferenceEntry() && contents.contains(SETTINGS)) {
                         restorePreferences(context, it, entry)
@@ -258,6 +266,7 @@ object BackupHelper : KoinComponent {
 
     const val BACKUP_EXTENSION = "rmbak"
     const val APPEND_EXTENSION = ".$BACKUP_EXTENSION"
+    private const val ANNOTATIONS_FILE = "annotations.json"
     private const val PLAYLISTS_PATH = "Playlists"
     private const val SETTINGS_PATH = "prefs"
     private const val IMAGES_PATH = "userImages"

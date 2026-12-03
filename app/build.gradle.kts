@@ -173,6 +173,8 @@ dependencies {
     implementation(libs.tankery.circularSeekBar)
 
     implementation(libs.androidx.exoplayer)
+
+    testImplementation("junit:junit:4.13.2")
 }
 
 fun getProperties(fileName: String): Properties? {

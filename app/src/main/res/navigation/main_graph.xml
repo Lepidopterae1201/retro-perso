@@ -76,6 +76,10 @@
         tools:layout="@layout/fragment_search" />
 
     <fragment
+        android:id="@+id/statisticsFragment"
+        android:name="code.name.monkey.retromusic.tags.StatisticsFragment" />
+
+    <fragment
         android:id="@+id/settings_fragment"
         android:name="code.name.monkey.retromusic.fragments.settings.SettingsFragment" />
 
