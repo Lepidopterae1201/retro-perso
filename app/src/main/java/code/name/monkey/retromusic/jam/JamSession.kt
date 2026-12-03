@@ -109,7 +109,7 @@ class JamSession(val hostName: String) {
 
     val votes = JamVotes()
 
-    /** Songs moved up by a vote: guests' new songs queue after them. */
+    /** Songs moved up by a vote: later voted songs queue after them. */
     val promoted: MutableSet<Long> = ConcurrentHashMap.newKeySet()
 
     /** Applies what guests decided; set by the service. */

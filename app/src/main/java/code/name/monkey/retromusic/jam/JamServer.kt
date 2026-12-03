@@ -48,10 +48,12 @@ class JamServer(
                     ?: return error(Response.Status.BAD_REQUEST)
                 // Only songs of the Jam playlist can be asked for.
                 if (session.tracks.none { it.id == id }) return json(state(name))
-                val action = if (request.uri == "/api/skip") {
-                    session.votes.requestSkip(name, id)
-                } else {
-                    session.votes.requestSong(name, id)
+                session.votes.onPlaying(session.playing)
+                val action = when (request.uri) {
+                    "/api/skip" -> session.votes.requestSkip(name, id)
+                    "/api/previous" -> session.votes.requestPrevious(name, id)
+                    "/api/pause" -> session.votes.requestPlaying(name, params["play"] == "true")
+                    else -> session.votes.requestSong(name, id)
                 }
                 action?.let(session.perform)
                 json(state(name).put("accepted", action != null))
@@ -247,6 +249,7 @@ class JamServer(
                     .put("voted", votes.hasVotedNext(guest, it))
             )
         }
+        votes.onPlaying(session.playing)
         val messages = JSONArray()
         since?.let { session.chat.since(it) }?.forEach {
             messages.put(
@@ -274,6 +277,10 @@ class JamServer(
             .put("needed", votes.needed())
             .put("skipVotes", votes.skipVotes())
             .put("skipVoted", votes.hasVotedSkip(guest))
+            .put("previousVotes", votes.previousVotes())
+            .put("previousVoted", votes.hasVotedPrevious(guest))
+            .put("pauseVotes", votes.toggleVotes())
+            .put("pauseVoted", votes.hasVotedToggle(guest))
             .put("guests", JSONArray(session.guests))
             .put("version", session.queueVersion)
             .put("currentIndex", current)
@@ -298,7 +305,7 @@ class JamServer(
 
     private companion object {
         const val MAX_FORM = 4096L
-        val CONTROLS = setOf("/api/skip", "/api/choose")
+        val CONTROLS = setOf("/api/skip", "/api/choose", "/api/previous", "/api/pause")
         val MEDIA = setOf("/api/audio", "/api/download", "/api/zip", "/api/cover", "/api/queue", "/api/catalogue", "/api/qr")
         val ADDRESS = Regex("[0-9.]{7,15}(:[0-9]{1,5})?|localhost(:[0-9]{1,5})?")
         const val MAX_ZIP = 200

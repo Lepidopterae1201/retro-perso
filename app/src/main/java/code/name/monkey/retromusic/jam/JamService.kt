@@ -153,6 +153,7 @@ class JamService : Service() {
                         ?.let(session::record)
                 }
                 session.playing = music.isPlaying
+                session.votes.onPlaying(session.playing)
                 session.position = music.songProgressMillis.toLong()
                 session.positionAt = System.currentTimeMillis()
             }
@@ -169,6 +170,12 @@ class JamService : Service() {
         when (action) {
             is JamAction.Skip ->
                 if (music.currentSong.id == action.currentId) music.playNextSong(true)
+
+            is JamAction.Previous ->
+                // Like the player's own button: back to the start first, then the song before.
+                if (music.currentSong.id == action.currentId) music.back(true)
+
+            is JamAction.SetPlaying -> if (action.playing) music.play() else music.pause()
 
             is JamAction.PlayNow -> indexOf(action.songId).let {
                 if (it >= 0) music.playSongAt(it)
@@ -204,17 +211,13 @@ class JamService : Service() {
         return true
     }
 
+    /** Guests' songs, sent or picked, go to the end of the playlist: a vote can bring one forward. */
     private fun enqueue(session: JamSession, music: MusicService, song: Song, guest: String) {
         session.owners[song.id] = guest
         if (music.playingQueue.isEmpty()) {
             music.openQueue(listOf(song), 0, false)
         } else {
-            val next = (music.position + 1).coerceIn(0, music.playingQueue.size)
-            val upcoming = music.playingQueue.drop(next).map { queued ->
-                session.owners[queued.id]
-                    ?: session.hostName.takeIf { queued.id in session.promoted }
-            }
-            music.addSong(next + JamSongs.insertionIndex(upcoming, guest), song)
+            music.addSong(song)
         }
     }
 

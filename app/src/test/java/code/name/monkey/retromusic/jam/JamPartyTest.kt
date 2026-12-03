@@ -27,6 +27,21 @@ class JamPartyTest {
     }
 
     @Test
+    fun pauseAndPreviousNeedTheMajority() {
+        val votes = JamVotes { 0L }
+        votes.saw("a")
+        votes.saw("b")
+        votes.onCurrentSong(1)
+        votes.onPlaying(true)
+        assertEquals(null, votes.requestPlaying("a", false))
+        assertEquals(JamAction.SetPlaying(false), votes.requestPlaying("b", false))
+        // Already playing: nothing to ask.
+        assertEquals(null, votes.requestPlaying("a", true))
+        assertEquals(null, votes.requestPrevious("a", 1))
+        assertEquals(JamAction.Previous(1), votes.requestPrevious("b", 1))
+    }
+
+    @Test
     fun historyIgnoresRepeatsAndQrIsAPicture() {
         val session = JamSession("host")
         val track = JamTrack(1, "a", "b", 0, "host")

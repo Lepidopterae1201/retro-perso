@@ -24,23 +24,6 @@ object JamSongs {
         while (after < ids.size && after != from && ids[after] in promoted) after++
         return if (from < after) after - 1 else after
     }
-
-    /**
-     * Where a guest's new song goes among the [upcoming] ones, each given by its guest or null for
-     * the host's. Guest songs play before the rest of the host's playlist, taking turns: a guest's
-     * second song waits until everyone else's first one.
-     */
-    fun insertionIndex(upcoming: List<String?>, guest: String): Int {
-        val waiting = upcoming.takeWhile { it != null }
-        val turn = waiting.count { it == guest }
-        val seen = HashMap<String, Int>()
-        waiting.forEachIndexed { index, owner ->
-            val ownerTurn = seen.getOrDefault(owner!!, 0)
-            if (ownerTurn > turn) return index
-            seen[owner] = ownerTurn + 1
-        }
-        return waiting.size
-    }
 }
 
 val Song.isJamGuestSong: Boolean get() = JamSongs.isGuestSong(id)

@@ -92,6 +92,20 @@
     #now .cover { width: 320px; height: 320px; }
     nav { margin-top: 0; }
   }
+  /* Notices: bubbles at the bottom, never catching touches. */
+  #toasts { position: fixed; left: 0; right: 0; bottom: 20px; z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px; pointer-events: none; }
+  .toast { max-width: 440px; padding: 12px 20px; border-radius: 28px; background: #e8f0fe; color: #102a4c; font-weight: 600; box-shadow: 0 6px 20px #0008; overflow-wrap: anywhere; animation: toast 4.5s ease forwards; }
+  @keyframes toast {
+    0% { opacity: 0; transform: translateY(20px) scale(.95); }
+    8%, 88% { opacity: 1; transform: none; }
+    100% { opacity: 0; transform: translateY(10px); }
+  }
+  #playState { text-align: center; color: #aaa; margin: 0 0 10px; }
+  #transport { justify-content: center; gap: 18px; margin-bottom: 20px; }
+  #transport button { flex: none; width: 76px; height: 76px; padding: 0; border-radius: 50%; font-size: 1.6em; line-height: 1; margin: 0; background: #2c2c2c; color: #8ab4f8; }
+  #transport button#toggle { background: #8ab4f8; color: #102a4c; }
+  #transport button.voted { background: #35507a; color: #fff; }
+  #transport small { color: inherit; font-size: .45em; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -125,7 +139,12 @@
       </div>
     </div>
     <audio id="player" preload="auto"></audio>
-    <button id="skip" type="button" hidden></button>
+    <p id="playState"></p>
+    <div id="transport" class="row">
+      <button id="previous" type="button" aria-label="Morceau précédent">⏮<small></small></button>
+      <button id="toggle" type="button">⏯<small></small></button>
+      <button id="skip" type="button" aria-label="Morceau suivant">⏭<small></small></button>
+    </div>
     </div>
     <div id="lists">
 
@@ -152,12 +171,11 @@
       <button id="browse" type="button" class="secondary" hidden></button>
       <div id="catalogue" hidden>
         <input id="catalogueSearch" type="search" placeholder="Chercher dans cette playlist">
-        <p id="picked" role="status"></p>
         <ul id="catalogueTracks"></ul>
         <button id="catalogueMore" type="button" class="secondary" hidden>Afficher plus</button>
         <hr>
       </div>
-      <p id="voteResult" role="status"></p>
+
       <input id="search" type="search" placeholder="Chercher un titre ou un artiste">
       <div class="row filters">
         <select id="sort" aria-label="Trier">
@@ -170,6 +188,7 @@
       </div>
       <p><small id="hint"></small></p>
       <div id="downloadBox" hidden><a id="zip" class="button">⬇ Tout télécharger</a></div>
+      <button id="earlier" type="button" class="secondary" hidden>▲ Morceaux précédents</button>
       <ul id="tracks"></ul>
       <button id="more" type="button" hidden>Afficher plus</button>
     </div>
@@ -191,6 +210,7 @@
     </div>
   </section>
 </main>
+<div id="toasts" role="status" aria-live="polite"></div>
 <script>
 "use strict";
 const linkCode = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
@@ -208,6 +228,8 @@ let queue = [];
 let queueVersion = -1;
 let limit = 100;        // lines shown, more on demand
 let unread = 0;
+let earlier = 0;        // lines shown before the usual start
+let firstShown = 0;
 let catalogue = [];
 let catalogueVersion = 0;
 let catalogueLimit = 50;
@@ -223,6 +245,44 @@ const address = (path, more) => path + "?" + new URLSearchParams(Object.assign({
 const post = (path, more) =>
   fetch(path, { method: "POST", body: new URLSearchParams(Object.assign({ code, token }, more)) });
 
+// Names and titles come from other people: only ever set them as text.
+function toast(text) {
+  const box = $("toasts");
+  // In full screen, only what is inside the full-screen element shows.
+  const home = document.fullscreenElement || document.body;
+  if (box.parentNode !== home) home.append(box);
+  const bubble = document.createElement("div");
+  bubble.className = "toast";
+  bubble.textContent = text;
+  bubble.addEventListener("animationend", () => bubble.remove());
+  box.append(bubble);
+  while (box.children.length > 3) box.firstChild.remove();
+}
+
+// What changed since the last answer and is worth telling. Nothing on the first one.
+let seen = null;
+function announce(state) {
+  const now = { token, guests: state.guests, promoted: state.promoted, ids: new Set(queue.map(track => track.id)),
+    listening: state.listening, downloads: state.downloads, catalogue: state.catalogueName, playing: state.playing };
+  const before = seen;
+  seen = now;
+  if (!before || before.token !== token) return;
+  for (const name of now.guests) {
+    if (!before.guests.includes(name) && name !== state.you) toast("👋 " + name + " a rejoint le Jam");
+  }
+  for (const id of now.promoted) {
+    const track = queue.find(t => t.id === id);
+    if (track && !before.promoted.includes(id)) toast("⏫ Vote gagné : « " + track.title + " » passe bientôt");
+  }
+  const added = queue.filter(track => !before.ids.has(track.id) && track.by !== state.you && track.by !== state.host);
+  if (added.length > 2) toast("🎵 " + added.length + " morceaux ajoutés");
+  else for (const track of added) toast("🎵 " + track.by + " a ajouté « " + track.title + " »");
+  if (now.playing !== before.playing) toast(now.playing ? "▶ Lecture reprise" : "⏸ Musique en pause");
+  if (now.listening && !before.listening) toast("🎧 Tu peux écouter sur cet appareil");
+  if (now.downloads && !before.downloads) toast("⬇ Le téléchargement est autorisé");
+  if (now.catalogue && now.catalogue !== before.catalogue) toast("📂 Playlist ouverte : " + now.catalogue);
+}
+
 function show(joined) {
   $("join").hidden = joined;
   // Only asked when the address was typed by hand, without the code.
@@ -237,20 +297,29 @@ function time(ms) {
 }
 
 // Asks to skip the current song or to choose another one; the answer is the new state.
-async function ask(action, id) {
+async function ask(action, id, more) {
   try {
-    const response = await post("/api/" + action, { id });
+    const response = await post("/api/" + action, Object.assign({ id }, more));
     if (!response.ok) return;
     const state = await response.json();
     state.received = lastState.received;
     state.position = lastState.position;
     lastState = state;
     renderPlaylist();
-    if (action === "choose" && state.control === "VOTE") {
-      $("voteResult").textContent = state.accepted
-        ? "✅ Vote gagné : le morceau passe bientôt."
-        : "Vote pris en compte, il en faut " + state.needed + ".";
-      setTimeout(() => { $("voteResult").textContent = ""; }, 5000);
+    if (state.control === "VOTE") {
+      const buttons = { skip: ["⏭ Vote gagné : morceau passé", state.skipVotes],
+        previous: ["⏮ Vote gagné : retour en arrière", state.previousVotes],
+        pause: ["⏯ Vote gagné", state.pauseVotes] };
+      if (buttons[action]) {
+        const [won, votes] = buttons[action];
+        toast(state.accepted ? won : "🗳 Vote pris en compte (" + votes + "/" + state.needed + ")");
+      } else if (!state.accepted) {
+        // A won vote is announced to everyone with the next news.
+        const vote = state.voted[id];
+        toast("🗳 Vote pris en compte" + (vote ? " (" + vote.votes + "/" + state.needed + ")" : ""));
+      }
+    } else if (state.accepted && action === "choose") {
+      toast("▶ Lecture demandée");
     }
   } catch (e) {
     $("message").textContent = "Connexion au Jam perdue…";
@@ -323,13 +392,24 @@ function renderNow(state) {
   $("partyTitle").textContent = track ? track.title : "Rien en cours";
   $("partyInfo").textContent = track ? track.artist + " · ajouté par " + track.by : "";
   $("partyNext").textContent = next ? "Ensuite : " + next.title + " — " + next.artist : "";
-  $("nowTitle").textContent = track ? (state.playing ? "▶ " : "⏸ ") + track.title : "Rien en cours";
+  $("nowTitle").textContent = track ? track.title : "Rien en cours";
   $("nowArtist").textContent = track ? track.artist + " · ajouté par " + track.by : "";
-  $("skip").hidden = state.control === "NONE" || !track;
-  $("skip").textContent = state.control === "FREE" ? "Passer ce morceau"
-    : "Voter pour passer (" + state.skipVotes + "/" + state.needed + ")";
-  $("skip").className = state.skipVoted ? "voted" : "";
-  $("skip").onclick = () => ask("skip", track.id);
+  $("playState").textContent = !track ? "" : (state.playing ? "▶ En lecture" : "⏸ En pause")
+    + (state.control === "VOTE" ? " · les boutons votent" : "");
+  $("transport").hidden = state.control === "NONE" || !track;
+  control("previous", "⏮", state.previousVotes, state.previousVoted, () => ask("previous", track.id));
+  control("toggle", state.playing ? "⏸" : "▶", state.pauseVotes, state.pauseVoted,
+    () => ask("pause", track.id, { play: !state.playing }));
+  control("skip", "⏭", state.skipVotes, state.skipVoted, () => ask("skip", track.id));
+  $("toggle").setAttribute("aria-label", state.playing ? "Mettre en pause" : "Reprendre la lecture");
+}
+
+function control(id, icon, votes, voted, action) {
+  const button = $(id);
+  const count = element("small", lastState.control === "VOTE" && votes ? votes + "/" + lastState.needed : "");
+  button.replaceChildren(icon, count);
+  button.className = voted ? "voted" : "";
+  button.onclick = action;
 }
 
 // Ignores case and accents.
@@ -344,8 +424,14 @@ function selection() {
     return (!by || track.by === by) && words.every(word => text.includes(word));
   });
   if (sort !== "queue") lines.sort((a, b) => a.track[sort].localeCompare(b.track[sort], "fr", { sensitivity: "base" }));
-  // The queue starts a little before what is playing, unless something is being looked for.
-  else if (!words.length && !by) lines = lines.slice(Math.max(0, lastState.currentIndex - 3));
+  // The queue starts a little before what is playing, with at least some lines near its end;
+  // the songs before are a tap away.
+  firstShown = 0;
+  if (sort === "queue" && !words.length && !by) {
+    const usual = Math.max(0, Math.min(lastState.currentIndex - 3, lines.length - 20));
+    firstShown = Math.max(0, usual - earlier);
+    lines = lines.slice(firstShown);
+  }
   return lines;
 }
 
@@ -359,7 +445,7 @@ function renderPlaylist() {
   $("hint").textContent = state.control === "VOTE" ? "Un morceau passe en suivant quand la majorité vote pour lui." : "";
   // Rebuilding the list under a finger loses taps: only when something changed.
   const picture = JSON.stringify([queueVersion, state.currentIndex, state.control, state.needed, state.voted,
-    state.downloads, state.private, state.promoted, limit, $("search").value, $("sort").value, $("filter").value, token]);
+    state.downloads, state.private, state.promoted, limit, earlier, $("search").value, $("sort").value, $("filter").value, token]);
   if (picture === lastPlaylist) return;
   lastPlaylist = picture;
 
@@ -397,11 +483,14 @@ function renderPlaylist() {
   if (!items.length) items.push(element("li", queue.length ? "Aucun résultat." : "La playlist est vide pour l'instant."));
   $("tracks").replaceChildren(...items);
   $("more").hidden = lines.length <= limit;
+  $("earlier").hidden = firstShown === 0;
 }
 
 for (const id of ["search", "sort", "filter"]) {
-  $(id).addEventListener("input", () => { limit = 100; renderPlaylist(); });
+  $(id).addEventListener("input", () => { limit = 100; earlier = 0; renderPlaylist(); });
 }
+// The lines added above must not push the others off the end of the list.
+$("earlier").addEventListener("click", () => { earlier += 50; limit += 50; renderPlaylist(); });
 $("more").addEventListener("click", () => { limit += 100; renderPlaylist(); });
 
 const pickResults = {
@@ -438,9 +527,9 @@ function renderCatalogue() {
       button.disabled = true;
       try {
         const response = await post("/api/pick", { id: track.id });
-        $("picked").textContent = pickResults[(await response.json()).result] || pickResults.FAILED;
+        toast(pickResults[(await response.json()).result] || pickResults.FAILED);
       } catch (e) {
-        $("picked").textContent = pickResults.FAILED;
+        toast(pickResults.FAILED);
         button.disabled = false;
       }
     };
@@ -637,6 +726,7 @@ async function update() {
   }
   measure(state);
   lastState = state;
+  announce(state);
   show(true);
   render(state);
   $("listenBox").hidden = !state.listening;
@@ -706,7 +796,8 @@ $("file").addEventListener("change", async () => {
     else failures.push(file.name + " : " + results[result]);
     if (result === "LIMIT" || result === "FULL") break;
   }
-  $("upload").textContent = [added ? added + (added > 1 ? " morceaux ajoutés." : " morceau ajouté.") : "", ...failures].join(" ");
+  $("upload").textContent = "";
+  toast([added ? added + (added > 1 ? " morceaux ajoutés." : " morceau ajouté.") : "", ...failures].join(" "));
   $("progress").hidden = true;
   $("progress").value = 0;
   $("file").disabled = false;
@@ -755,6 +846,7 @@ $("join").addEventListener("submit", async event => {
     $("messages").replaceChildren();
     await update();
     $("message").textContent = "";
+    toast("✅ Tu as rejoint le Jam");
   } catch (e) {
     $("message").textContent = "Connexion au Jam impossible.";
   }

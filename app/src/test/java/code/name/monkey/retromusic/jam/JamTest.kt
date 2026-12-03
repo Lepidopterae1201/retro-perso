@@ -42,17 +42,6 @@ class JamTest {
     }
 
     @Test
-    fun guestsTakeTurnsBeforeTheRestOfTheHostPlaylist() {
-        assertEquals(0, JamSongs.insertionIndex(emptyList(), "a"))
-        // Before the host's songs, after the guests already waiting.
-        assertEquals(0, JamSongs.insertionIndex(listOf(null, null), "a"))
-        assertEquals(1, JamSongs.insertionIndex(listOf("b", null), "a"))
-        // The first song of "b" goes before the second one of "a".
-        assertEquals(1, JamSongs.insertionIndex(listOf("a", "a", "a"), "b"))
-        assertEquals(3, JamSongs.insertionIndex(listOf("a", "b", "a"), "b"))
-    }
-
-    @Test
     fun eachGuestHasAnUploadLimit() {
         val session = JamSession("Host")
         repeat(JamSession.MAX_SONGS_PER_GUEST) { assertEquals(true, session.reserveUpload("a")) }

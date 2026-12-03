@@ -6,6 +6,8 @@ enum class JamControl { NONE, VOTE, FREE }
 /** A change decided by the guests, to be applied to the player. */
 sealed class JamAction {
     data class Skip(val currentId: Long) : JamAction()
+    data class Previous(val currentId: Long) : JamAction()
+    data class SetPlaying(val playing: Boolean) : JamAction()
     data class PlayNow(val songId: Long) : JamAction()
     data class PlayNext(val songId: Long) : JamAction()
 }
@@ -22,6 +24,8 @@ class JamVotes(private val now: () -> Long = System::currentTimeMillis) {
             field = value
             skip.clear()
             next.clear()
+            previous.clear()
+            toggle.clear()
         }
 
     private val seen = HashMap<String, Long>()
@@ -29,6 +33,11 @@ class JamVotes(private val now: () -> Long = System::currentTimeMillis) {
     private val next = HashMap<Long, HashSet<String>>()
     private var currentId: Long? = null
     private var lastSkip = Long.MIN_VALUE / 2
+    private val previous = HashSet<String>()
+
+    /** Votes to pause or to resume, whichever the player is not doing. */
+    private val toggle = HashSet<String>()
+    private var playing = false
 
     /** Guests whose page asked for news lately: the others do not count. */
     private fun present() = seen.filterValues { now() - it < PRESENCE }.keys
@@ -43,7 +52,56 @@ class JamVotes(private val now: () -> Long = System::currentTimeMillis) {
         if (id == currentId) return
         currentId = id
         skip.clear()
+        previous.clear()
+        toggle.clear()
         next.remove(id)
+    }
+
+    @Synchronized
+    fun onPlaying(now: Boolean) {
+        if (now != playing) toggle.clear()
+        playing = now
+    }
+
+    @Synchronized
+    fun previousVotes(): Int = previous.count { it in present() }
+
+    @Synchronized
+    fun hasVotedPrevious(guest: String) = guest in previous
+
+    @Synchronized
+    fun toggleVotes(): Int = toggle.count { it in present() }
+
+    @Synchronized
+    fun hasVotedToggle(guest: String) = guest in toggle
+
+    @Synchronized
+    fun requestPrevious(guest: String, id: Long): JamAction? {
+        saw(guest)
+        if (control == JamControl.NONE || id != currentId) return null
+        if (control == JamControl.FREE) {
+            if (now() - lastSkip < SKIP_PAUSE) return null
+        } else if (!agreed(previous, guest)) {
+            return null
+        }
+        lastSkip = now()
+        return JamAction.Previous(id)
+    }
+
+    /** [play] is what the guest asks for; nothing happens if the player already does it. */
+    @Synchronized
+    fun requestPlaying(guest: String, play: Boolean): JamAction? {
+        saw(guest)
+        if (control == JamControl.NONE || play == playing) return null
+        if (control == JamControl.VOTE && !agreed(toggle, guest)) return null
+        return JamAction.SetPlaying(play)
+    }
+
+    private fun agreed(votes: HashSet<String>, guest: String): Boolean {
+        votes.add(guest)
+        if (votes.count { it in present() } < needed()) return false
+        votes.clear()
+        return true
     }
 
     /** Votes needed: more than half of the guests present. */
