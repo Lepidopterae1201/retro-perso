@@ -574,4 +574,17 @@
     <string name="jam_no_message">Aucun message pour l’instant.</string>
     <string name="jam_message_hint">Ton message</string>
     <string name="jam_send">Envoyer</string>
+    <string name="jam_tab_playlist">Playlist</string>
+    <string name="jam_tab_invite">Inviter</string>
+    <string name="jam_search">Chercher un titre ou un artiste</string>
+    <string name="jam_everyone">Tout le monde</string>
+    <string name="jam_added_by">Ajouté par</string>
+    <string name="jam_sort_queue">Ordre de lecture</string>
+    <string name="jam_song_menu">Actions sur le morceau</string>
+    <string name="jam_catalogue">Playlist ouverte aux invités : %1$s</string>
+    <string name="jam_catalogue_none">aucune</string>
+    <string name="jam_catalogue_title">Les invités peuvent ajouter depuis</string>
+    <string name="jam_summary">Morceaux joués : %1$d</string>
+    <string name="jam_keep">Garder les morceaux (%1$d) et terminer</string>
+    <string name="jam_kept">Morceaux enregistrés dans Music/Jam : %1$d</string>
 </resources>

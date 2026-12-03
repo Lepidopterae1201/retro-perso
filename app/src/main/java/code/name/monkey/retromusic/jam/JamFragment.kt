@@ -4,6 +4,17 @@ import android.animation.ValueAnimator
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import androidx.appcompat.widget.PopupMenu
+import androidx.core.graphics.ColorUtils
+import androidx.palette.graphics.Palette
+import com.bumptech.glide.Glide
+import com.bumptech.glide.request.target.CustomTarget
+import com.bumptech.glide.request.transition.Transition
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -17,6 +28,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -36,6 +48,7 @@ import code.name.monkey.retromusic.util.PreferenceUtil.userName
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
+import com.google.android.material.tabs.TabLayout
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlin.math.PI
@@ -53,6 +66,16 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
     private val binding get() = _binding!!
     private var shownLink: String? = null
     private var lastMessage = -1L
+    private var read = 0L
+    private var trackAdapter: JamTrackAdapter? = null
+    private var sortOrder = JamList.Sort.QUEUE
+    private var addedBy: String? = null
+    private var shownList: List<Any?>? = null
+    private var shownTint: Long? = null
+    private val sortNames = listOf(
+        R.string.jam_sort_queue, R.string.playlist_sort_title,
+        R.string.playlist_sort_artist, R.string.jam_added_by
+    )
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -82,7 +105,11 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
             Jam.session?.downloads = checked
         }
         setUpChat()
+        binding.catalogue.setOnClickListener { chooseCatalogue() }
+        shownTint = null
         binding.stop.setOnClickListener { confirmStop() }
+        setUpPlaylist()
+        setUpTabs()
         keepContentAboveBottomBars()
         // Guests join at any time: refresh while the page is visible.
         viewLifecycleOwner.lifecycleScope.launch {
@@ -93,6 +120,152 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
                 }
             }
         }
+    }
+
+    private fun setUpTabs() {
+        binding.tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) = render()
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
+        // A Jam starts by inviting people; afterwards the playlist comes first.
+        val first = if (Jam.session?.guests.isNullOrEmpty()) INVITE else PLAYLIST
+        binding.tabs.getTabAt(first)?.select()
+    }
+
+    private fun setUpPlaylist() {
+        shownList = null
+        trackAdapter = JamTrackAdapter(
+            songAt = { MusicPlayerRemote.playingQueue.getOrNull(it) },
+            onClick = { line -> queueIndex(line)?.let(MusicPlayerRemote::playSongAt) },
+            onMenu = ::showSongMenu,
+        )
+        binding.tracks.adapter = trackAdapter
+        binding.tracks.itemAnimator = null
+        binding.search.doAfterTextChanged { render() }
+        binding.sort.setOnClickListener {
+            val names = sortNames.map(::getString).toTypedArray()
+            choose(R.string.action_sort_order, names) {
+                sortOrder = JamList.Sort.values()[it]
+            }
+        }
+        binding.who.setOnClickListener {
+            val session = Jam.session ?: return@setOnClickListener
+            val people = listOf(session.hostName) + session.guests
+            val names = (listOf(getString(R.string.jam_everyone)) + people).toTypedArray()
+            choose(R.string.jam_added_by, names) { addedBy = people.getOrNull(it - 1) }
+        }
+    }
+
+    /** The list may be half a second behind the player: check before acting on a line. */
+    private fun queueIndex(line: JamLine): Int? = line.index.takeIf {
+        MusicPlayerRemote.playingQueue.getOrNull(it)?.id == line.track.id
+    }
+
+    private fun showSongMenu(anchor: View, line: JamLine) {
+        PopupMenu(requireContext(), anchor).apply {
+            menu.add(Menu.NONE, 1, 1, R.string.action_play_next)
+            menu.add(Menu.NONE, 2, 2, R.string.action_remove_from_playing_queue)
+            setOnMenuItemClickListener { item ->
+                val from = queueIndex(line)
+                val current = MusicPlayerRemote.position
+                if (from != null && from != current) {
+                    if (item.itemId == 1) {
+                        MusicPlayerRemote.moveSong(from, if (from > current) current + 1 else current)
+                    } else {
+                        MusicPlayerRemote.removeFromQueue(from)
+                    }
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    private fun chooseCatalogue() {
+        val session = Jam.session ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val playlists = repository.fetchPlaylistWithSongs().filter { it.songs.isNotEmpty() }
+            val names = listOf(getString(R.string.jam_catalogue_none)) +
+                playlists.map { it.playlistEntity.playlistName }
+            materialDialog(R.string.jam_catalogue_title)
+                .setItems(names.toTypedArray()) { _, index ->
+                    val playlist = playlists.getOrNull(index - 1)
+                    val songs = playlist?.songs?.toSongs().orEmpty()
+                    session.offer(
+                        playlist?.playlistEntity?.playlistName.orEmpty(),
+                        songs.map {
+                            JamTrack(it.id, it.title, it.artistName, it.duration, session.hostName)
+                        },
+                        songs.associateBy { it.id },
+                    )
+                    render()
+                }
+                .create()
+                .colorButtons()
+                .show()
+        }
+    }
+
+    /** Colours the page after the cover of what is playing. */
+    private fun renderTint(session: JamSession?) {
+        val song = session?.let { MusicPlayerRemote.currentSong }
+        val id = song?.id?.takeIf { it != -1L }
+        if (id == shownTint) return
+        shownTint = id
+        if (id == null) {
+            binding.tint.background = null
+            return
+        }
+        Glide.with(this).asBitmap().load(coverModel(song)).override(100)
+            .into(object : CustomTarget<Bitmap>() {
+                override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
+                    val color = Palette.from(resource).generate().let {
+                        it.getVibrantColor(it.getDominantColor(Color.TRANSPARENT))
+                    }
+                    if (shownTint != id) return
+                    _binding?.tint?.background = GradientDrawable(
+                        GradientDrawable.Orientation.TOP_BOTTOM,
+                        intArrayOf(ColorUtils.setAlphaComponent(color, 110), Color.TRANSPARENT)
+                    )
+                }
+
+                override fun onLoadFailed(errorDrawable: Drawable?) {
+                    _binding?.tint?.background = null
+                }
+
+                override fun onLoadCleared(placeholder: Drawable?) = Unit
+            })
+    }
+
+    private fun choose(title: Int, names: Array<String>, chosen: (Int) -> Unit) {
+        materialDialog(title)
+            .setItems(names) { _, index ->
+                chosen(index)
+                render()
+            }
+            .create()
+            .colorButtons()
+            .show()
+    }
+
+    private fun renderPlaylist(session: JamSession) {
+        // The service copies the queue when it changes: only then is the list worked out again.
+        val tracks = session.tracks
+        val query = binding.search.text.toString()
+        val state = listOf(session.queueVersion, session.currentIndex, query, sortOrder, addedBy)
+        if (state == shownList) return
+        shownList = state
+        val lines = JamList.lines(
+            tracks, session.currentIndex, query, sortOrder, addedBy
+        )
+        trackAdapter?.submitList(lines)
+        binding.noTrack.isVisible = lines.isEmpty()
+        binding.noTrack.show(
+            getString(if (tracks.isEmpty()) R.string.jam_empty_playlist else R.string.no_search_results)
+        )
+        binding.sort.show(getString(sortNames[sortOrder.ordinal]))
+        binding.who.show(addedBy ?: getString(R.string.jam_everyone))
     }
 
     private fun setUpChat() {
@@ -132,8 +305,20 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
         binding.messages.show(if (messages.isEmpty()) {
             getString(R.string.jam_no_message)
         } else {
-            messages.takeLast(8).joinToString("\n") { "${it.name} : ${it.text}" }
+            messages.joinToString("\n") { "${it.name} : ${it.text}" }
         })
+        val chatShown = binding.tabs.selectedTabPosition == CHAT
+        val newest = messages.lastOrNull()?.number ?: 0
+        if (chatShown) {
+            if (newest > read) binding.messageScroll.post {
+                _binding?.messageScroll?.fullScroll(View.FOCUS_DOWN)
+            }
+            read = newest
+        }
+        val unread = messages.count { it.number > read }
+        binding.tabs.getTabAt(CHAT)?.let {
+            if (unread == 0) it.removeBadge() else it.orCreateBadge.number = unread
+        }
         // Opening the page does not replay old reactions.
         if (lastMessage >= 0) {
             messages.filter { it.number > lastMessage && it.reaction }.forEach { float(it.text) }
@@ -187,7 +372,7 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
             val systemBar = ViewCompat.getRootWindowInsets(binding.root)
                 ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
             val bars = maxOf(margin, dip(R.dimen.mini_player_height))
-            binding.scroll.updatePadding(bottom = bars + systemBar)
+            binding.pages.updatePadding(bottom = bars + systemBar)
         }
     }
 
@@ -201,6 +386,10 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
             MusicPlayerRemote.openQueue(songs, 0, false)
         }
         Jam.start(requireContext(), JamSession(host))
+        read = 0
+        lastMessage = -1
+        addedBy = null
+        binding.tabs.getTabAt(INVITE)?.select()
         render()
     }
 
@@ -221,17 +410,43 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
         }
     }
 
+    /** Ending shows what was played, and is the last chance to keep the guests' songs. */
     private fun confirmStop() {
-        materialDialog(R.string.jam_stop)
-            .setMessage(R.string.jam_stop_message)
-            .setPositiveButton(R.string.jam_stop) { _, _ ->
-                Jam.stop(requireContext())
-                render()
-            }
+        val session = Jam.session ?: return
+        val played = session.played
+        val summary = StringBuilder(getString(R.string.jam_stop_message))
+        if (played.isNotEmpty()) {
+            summary.append("\n\n").append(getString(R.string.jam_summary, played.size))
+            played.groupingBy { it.addedBy }.eachCount()
+                .forEach { (name, count) -> summary.append("\n• $name : $count") }
+            summary.append("\n")
+            played.forEach { summary.append("\n${it.title} — ${it.artist} (${it.addedBy})") }
+        }
+        // Guests who refused downloads keep their songs to themselves.
+        val keepable = session.received.values.filter {
+            session.owners[it.id] !in session.keptPrivate
+        }
+        val dialog = materialDialog(R.string.jam_stop)
+            .setMessage(summary)
+            .setPositiveButton(R.string.jam_stop) { _, _ -> stopJam() }
             .setNegativeButton(R.string.action_cancel, null)
-            .create()
-            .colorButtons()
-            .show()
+        if (keepable.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            dialog.setNeutralButton(getString(R.string.jam_keep, keepable.size)) { _, _ ->
+                val context = requireContext().applicationContext
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val kept = withContext(Dispatchers.IO) { keepJamSongs(context, keepable) }
+                    showToast(getString(R.string.jam_kept, kept))
+                    // The files go with the Jam: keep it open if a copy failed.
+                    if (kept == keepable.size) stopJam()
+                }
+            }
+        }
+        dialog.create().colorButtons().show()
+    }
+
+    private fun stopJam() {
+        Jam.stop(requireContext())
+        render()
     }
 
     private fun share() {
@@ -249,9 +464,15 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
             requireActivity().invalidateMenu()
         }
         binding.idle.isVisible = session == null
-        binding.active.isVisible = session != null
+        binding.tabs.isVisible = session != null
         binding.reactions.isVisible = session != null
-        if (session == null) return
+        renderTint(session)
+        if (session == null) {
+            binding.playlistPage.isVisible = false
+            binding.chatPage.isVisible = false
+            binding.invitePage.isVisible = false
+            return
+        }
 
         val link = Jam.link()
         if (link != shownLink) {
@@ -275,23 +496,22 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
 
         binding.allowListening.isChecked = session.listening
         binding.allowDownloads.isChecked = session.downloads
+        val offered = session.catalogue.name.ifEmpty { getString(R.string.jam_catalogue_none) }
+        binding.catalogue.text.toString().let {
+            val label = getString(R.string.jam_catalogue, offered)
+            if (it != label) binding.catalogue.text = label
+        }
         renderChat(session)
         val guests = session.guests
         binding.guests.show(
             if (guests.isEmpty()) getString(R.string.jam_no_guest) else guests.joinToString(", ")
         )
 
-        val tracks = session.tracks
-        val current = session.currentIndex
-        binding.tracks.show(if (tracks.isEmpty()) {
-            getString(R.string.jam_empty_playlist)
-        } else {
-            val from = (current - 5).coerceAtLeast(0)
-            tracks.drop(from).take(200).withIndex().joinToString("\n\n") { (index, it) ->
-                val mark = if (from + index == current) "▶ " else ""
-                "$mark${it.title}\n${it.artist} · ${it.addedBy}"
-            }
-        })
+        val tab = binding.tabs.selectedTabPosition
+        binding.playlistPage.isVisible = tab == PLAYLIST
+        binding.chatPage.isVisible = tab == CHAT
+        binding.invitePage.isVisible = tab == INVITE
+        if (tab == PLAYLIST) renderPlaylist(session)
     }
 
     /** The page refreshes often: setting an unchanged text would lay it out again, and stutter. */
@@ -311,6 +531,13 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        trackAdapter = null
         _binding = null
+    }
+
+    private companion object {
+        const val PLAYLIST = 0
+        const val CHAT = 1
+        const val INVITE = 2
     }
 }

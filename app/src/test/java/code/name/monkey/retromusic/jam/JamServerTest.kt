@@ -61,9 +61,11 @@ class JamServerTest {
         assertEquals(200, status)
         val json = JSONObject(state)
         assertEquals("Zoé & co", json.getString("you"))
-        val track = json.getJSONArray("tracks").getJSONObject(0)
+        val list = JSONObject(call("/api/queue?code=${session.code}&token=$token").second)
+        assertEquals(json.getInt("version"), list.getInt("version"))
+        val track = list.getJSONArray("tracks").getJSONObject(0)
         assertEquals("Été <b>", track.getString("title"))
-        assertTrue(track.getBoolean("current"))
+        assertEquals(0, json.getInt("currentIndex"))
     }
 
     @Test

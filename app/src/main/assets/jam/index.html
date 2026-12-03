@@ -12,13 +12,25 @@
   input[type=checkbox] { width: auto; }
   input[type=range] { padding: 0; }
   button, .button { display: block; text-align: center; text-decoration: none; background: #8ab4f8; color: #102a4c; border: 0; font-weight: bold; cursor: pointer; margin-bottom: 8px; }
-  li { list-style: none; padding: 10px 12px; border-radius: 12px; }
+  ul { padding: 0; margin: 0; }
+  li { list-style: none; display: flex; gap: 14px; padding: 12px; margin-bottom: 10px; border-radius: 16px; background: #1c1c1c; }
   li.current { background: #2a3550; }
-  li button, li a { display: inline-block; width: auto; padding: 6px 14px; margin: 6px 6px 0 0; border-radius: 24px; background: #2c2c2c; color: #8ab4f8; text-decoration: none; font-weight: bold; }
-  ul { padding: 0; }
+  li .info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  li button, li a { display: inline-block; width: auto; padding: 8px 14px; margin: 10px 8px 0 0; border-radius: 24px; background: #2c2c2c; color: #8ab4f8; text-decoration: none; font-weight: bold; }
+  .cover { flex: none; width: 64px; height: 64px; border-radius: 12px; background: #333 center/cover; display: flex; align-items: center; justify-content: center; font-size: 26px; color: #888; position: relative; overflow: hidden; }
+  .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #now { text-align: center; margin: 16px 0 20px; }
+  #now .cover { width: min(70vw, 300px); height: min(70vw, 300px); margin: 0 auto 14px; font-size: 80px; border-radius: 20px; }
+  #nowTitle { font-size: 1.3em; font-weight: bold; margin: 0; overflow-wrap: anywhere; }
+  nav { display: flex; gap: 6px; position: sticky; top: 0; background: #121212; padding: 8px 0; z-index: 1; }
+  nav button { background: #1e1e1e; color: #ccc; margin: 0; }
+  nav button[aria-selected=true] { background: #8ab4f8; color: #102a4c; }
+  select { font: inherit; width: 100%; padding: 10px; border-radius: 24px; background: #1e1e1e; color: #eee; border: 1px solid #555; }
+  .filters { margin-bottom: 14px; }
+  .panel { padding-top: 8px; }
   small { display: block; color: #aaa; }
   button.voted { background: #35507a; color: #fff; }
-  #messages { height: 180px; overflow-y: auto; background: #1a1a1a; border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; overflow-wrap: anywhere; }
+  #messages { height: 45vh; overflow-y: auto; background: #1a1a1a; border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; overflow-wrap: anywhere; }
   #messages p { margin: 4px 0; }
   #messages b { color: #8ab4f8; }
   .row { display: flex; gap: 6px; }
@@ -31,6 +43,54 @@
     15% { opacity: .85; }
     50% { transform: translate(30px, -45vh) scale(1.1); }
     100% { transform: translate(-20px, -90vh) scale(1.4); opacity: 0; }
+  }
+  body { background: linear-gradient(var(--tint, #121212), #121212 70vh) #121212; }
+  progress { width: 100%; height: 10px; accent-color: #8ab4f8; }
+  button.secondary { background: #2c2c2c; color: #8ab4f8; }
+  #party { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; text-align: center; padding: 3vh 4vw; background: linear-gradient(var(--tint, #121212), #000) #000; }
+  #party .cover { width: min(60vh, 80vw); height: min(60vh, 80vw); font-size: 20vh; border-radius: 3vh; }
+  #partyTitle { font-size: 5vh; font-weight: bold; margin: 0; }
+  #partyInfo, #partyNext { font-size: 2.6vh; margin: 0; color: #ccc; }
+  #invite { position: absolute; right: 2vw; bottom: 2vh; font-size: 2vh; }
+  #invite img { display: block; width: 18vmin; height: 18vmin; border-radius: 8px; }
+  #partyClose { position: absolute; top: 2vh; right: 2vw; width: auto; background: #0006; color: #fff; }
+  .ghost { z-index: 10; }
+  /* Breathing room: one thing per block, space between blocks. */
+  body { font-size: 17px; line-height: 1.5; }
+  main { padding: 24px 20px 64px; }
+  h1 { margin: 0; }
+  #who { margin: 4px 0 24px; color: #aaa; }
+  input, button, .button, select { padding: 14px 18px; margin-bottom: 14px; }
+  #now { margin: 8px 0 28px; }
+  #now .cover { margin-bottom: 20px; }
+  #nowArtist { margin-top: 6px; }
+  #listenBox { padding: 16px 16px 4px; margin-bottom: 20px; border-radius: 20px; background: #0004; }
+  nav { gap: 8px; padding: 14px 0; margin-top: 16px; }
+  nav button { padding: 12px 6px; }
+  .panel { padding-top: 16px; }
+  .filters { gap: 12px; margin: 4px 0 20px; }
+  .filters select { margin: 0; min-width: 0; }
+  @media (max-width: 480px) { .filters { flex-direction: column; } }
+  #zip, #partyOpen { background: #2c2c2c; color: #8ab4f8; }
+  li { gap: 18px; padding: 18px; margin-bottom: 16px; align-items: flex-start; }
+  li .info > div { font-weight: 600; margin-bottom: 4px; }
+  li small { margin-top: 2px; }
+  li button, li a { margin: 14px 10px 0 0; padding: 8px 16px; font-size: .9em; font-weight: 600; }
+  #guests li { padding: 14px 18px; margin-bottom: 10px; }
+  #messages { padding: 14px 18px; margin-bottom: 16px; }
+  #messages p { margin: 10px 0; }
+  .row { gap: 10px; }
+  .emojis { flex-wrap: wrap; }
+  .emojis button { flex: 1 0 20%; padding: 12px 0; margin: 0; }
+  hr { border: 0; border-top: 1px solid #333; margin: 28px 0; }
+  /* On a computer, what is playing stays beside the lists. */
+  @media (min-width: 900px) {
+    main { max-width: 1100px; }
+    #room { display: grid; grid-template-columns: 360px 1fr; column-gap: 48px; align-items: start; }
+    #who { grid-column: 1 / -1; }
+    #player-column { position: sticky; top: 24px; }
+    #now .cover { width: 320px; height: 320px; }
+    nav { margin-top: 0; }
   }
   [hidden] { display: none !important; }
 </style>
@@ -46,8 +106,13 @@
   </form>
   <section id="room" hidden>
     <p id="who"></p>
-    <p><small id="guests"></small></p>
 
+    <div id="player-column">
+    <div id="now">
+      <div class="cover" id="nowCover">♪</div>
+      <p id="nowTitle"></p>
+      <small id="nowArtist"></small>
+    </div>
     <div id="listenBox" hidden>
       <button id="listen" type="button">🎧 Écouter sur cet appareil</button>
       <div id="sync" hidden>
@@ -60,28 +125,70 @@
       </div>
     </div>
     <audio id="player" preload="auto"></audio>
-
-    <label class="button">Ajouter un morceau
-      <input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" hidden>
-    </label>
-    <p id="upload" role="status"></p>
-
-    <h2>Tchat</h2>
-    <div id="messages"></div>
-    <form id="say" class="row">
-      <input id="text" maxlength="300" placeholder="Ton message" autocomplete="off">
-      <button>Envoyer</button>
-    </form>
-    <div id="emojis" class="row emojis"></div>
-
-    <h2>Playlist</h2>
     <button id="skip" type="button" hidden></button>
-    <p><small id="hint"></small></p>
-    <div id="downloadBox" hidden>
-      <a id="zip" class="button">⬇ Tout télécharger</a>
     </div>
-    <p><label><input id="share" type="checkbox" checked> Les autres peuvent télécharger mes morceaux</label></p>
-    <ul id="tracks"></ul>
+    <div id="lists">
+
+    <nav role="tablist">
+      <button type="button" role="tab" data-panel="playlistPanel" aria-selected="true">Playlist</button>
+      <button type="button" role="tab" data-panel="chatPanel" aria-selected="false">Tchat<span id="unread"></span></button>
+      <button type="button" role="tab" data-panel="peoplePanel" aria-selected="false">Participants</button>
+    </nav>
+    <div id="party" hidden>
+      <button id="partyClose" type="button">✕ Fermer</button>
+      <div class="cover" id="partyCover">♪</div>
+      <p id="partyTitle"></p>
+      <p id="partyInfo"></p>
+      <p id="partyNext"></p>
+      <div id="invite"><img id="qr" alt="QR code pour rejoindre"><span id="partyCode"></span></div>
+    </div>
+
+    <div id="playlistPanel" class="panel">
+      <label class="button">Envoyer des morceaux
+        <input id="file" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" hidden>
+      </label>
+      <progress id="progress" max="1" value="0" hidden></progress>
+      <p id="upload" role="status"></p>
+      <button id="browse" type="button" class="secondary" hidden></button>
+      <div id="catalogue" hidden>
+        <input id="catalogueSearch" type="search" placeholder="Chercher dans cette playlist">
+        <p id="picked" role="status"></p>
+        <ul id="catalogueTracks"></ul>
+        <button id="catalogueMore" type="button" class="secondary" hidden>Afficher plus</button>
+        <hr>
+      </div>
+      <p id="voteResult" role="status"></p>
+      <input id="search" type="search" placeholder="Chercher un titre ou un artiste">
+      <div class="row filters">
+        <select id="sort" aria-label="Trier">
+          <option value="queue">Ordre de lecture</option>
+          <option value="title">Par titre</option>
+          <option value="artist">Par artiste</option>
+          <option value="by">Par personne</option>
+        </select>
+        <select id="filter" aria-label="Filtrer"><option value="">Tout le monde</option></select>
+      </div>
+      <p><small id="hint"></small></p>
+      <div id="downloadBox" hidden><a id="zip" class="button">⬇ Tout télécharger</a></div>
+      <ul id="tracks"></ul>
+      <button id="more" type="button" hidden>Afficher plus</button>
+    </div>
+
+    <div id="chatPanel" class="panel" hidden>
+      <div id="messages"></div>
+      <form id="say" class="row">
+        <input id="text" maxlength="300" placeholder="Ton message" autocomplete="off">
+        <button>Envoyer</button>
+      </form>
+      <div id="emojis" class="row emojis"></div>
+    </div>
+
+    <div id="peoplePanel" class="panel" hidden>
+      <button id="partyOpen" type="button">📺 Mode soirée (grand écran)</button>
+      <ul id="guests"></ul>
+      <p><label><input id="share" type="checkbox" checked> Les autres peuvent télécharger mes morceaux</label></p>
+    </div>
+    </div>
   </section>
 </main>
 <script>
@@ -97,6 +204,14 @@ let listening = false;
 let playingId = "";
 let lastState = null;
 let lastPlaylist = "";
+let queue = [];
+let queueVersion = -1;
+let limit = 100;        // lines shown, more on demand
+let unread = 0;
+let catalogue = [];
+let catalogueVersion = 0;
+let catalogueLimit = 50;
+let shownCatalogue = "";
 // A typed code is remembered, so that reloading the page does not ask for it again.
 try {
   if (!code) code = localStorage.getItem("jam-code") || "";
@@ -125,67 +240,257 @@ function time(ms) {
 async function ask(action, id) {
   try {
     const response = await post("/api/" + action, { id });
-    if (response.ok) renderPlaylist(await response.json());
+    if (!response.ok) return;
+    const state = await response.json();
+    state.received = lastState.received;
+    state.position = lastState.position;
+    lastState = state;
+    renderPlaylist();
+    if (action === "choose" && state.control === "VOTE") {
+      $("voteResult").textContent = state.accepted
+        ? "✅ Vote gagné : le morceau passe bientôt."
+        : "Vote pris en compte, il en faut " + state.needed + ".";
+      setTimeout(() => { $("voteResult").textContent = ""; }, 5000);
+    }
   } catch (e) {
     $("message").textContent = "Connexion au Jam perdue…";
   }
 }
 
+// A picture over a note: the note stays when the song has no cover.
+function cover(box, id) {
+  box.textContent = "♪";
+  if (!id) return;
+  const image = document.createElement("img");
+  image.loading = "lazy";
+  image.alt = "";
+  image.onerror = () => image.remove();
+  image.src = address("/api/cover", { id });
+  box.append(image);
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
 // Titles, names and messages come from other people: only ever set them as text.
 function render(state) {
   $("who").textContent = "Jam de " + state.host + " · tu es " + state.you;
-  $("guests").textContent = "Participants : " + state.guests.join(", ");
+  const people = [state.host].concat(state.guests);
+  if ($("guests").dataset.people !== JSON.stringify(people)) {
+    $("guests").dataset.people = JSON.stringify(people);
+    $("guests").replaceChildren(...people.map((name, i) => element("li", name + (i ? "" : " (hôte)"))));
+    const chosen = $("filter").value;
+    $("filter").replaceChildren(new Option("Tout le monde", ""), ...people.map(name => new Option(name, name)));
+    $("filter").value = people.includes(chosen) ? chosen : "";
+  }
   renderMessages(state.messages);
-  renderPlaylist(state);
+  renderPlaylist();
+  renderCatalogue();
 }
 
-function renderPlaylist(state) {
-  $("share").checked = state.share;
-  $("downloadBox").hidden = !state.downloads;
-  $("zip").href = address("/api/zip");
-  // Rebuilding the list under a finger loses taps: only when something changed.
-  const picture = JSON.stringify([state.tracks, state.control, state.playing, state.needed, state.skipVotes, state.skipVoted, token]);
-  if (picture === lastPlaylist) return;
-  lastPlaylist = picture;
+// The average colour of the cover, darkened enough to keep the text readable.
+function tint(image) {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0, 1, 1);
+    const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+    document.documentElement.style.setProperty("--tint", "rgb(" + [r, g, b].map(v => Math.round(v * .55)) + ")");
+  } catch (e) {}
+}
 
-  const current = state.tracks.find(track => track.current);
-  $("skip").hidden = state.control === "NONE" || !current;
+let nowShown = "";
+function renderNow(state) {
+  const track = queue[state.currentIndex];
+  const picture = track ? track.id : "";
+  if (picture + token !== nowShown) {
+    nowShown = picture + token;
+    document.documentElement.style.removeProperty("--tint");
+    cover($("nowCover"), picture);
+    cover($("partyCover"), picture);
+    const image = $("nowCover").querySelector("img");
+    if (image) {
+      image.loading = "eager";
+      image.addEventListener("load", () => tint(image));
+    }
+  }
+  const next = queue[state.currentIndex + 1];
+  $("partyTitle").textContent = track ? track.title : "Rien en cours";
+  $("partyInfo").textContent = track ? track.artist + " · ajouté par " + track.by : "";
+  $("partyNext").textContent = next ? "Ensuite : " + next.title + " — " + next.artist : "";
+  $("nowTitle").textContent = track ? (state.playing ? "▶ " : "⏸ ") + track.title : "Rien en cours";
+  $("nowArtist").textContent = track ? track.artist + " · ajouté par " + track.by : "";
+  $("skip").hidden = state.control === "NONE" || !track;
   $("skip").textContent = state.control === "FREE" ? "Passer ce morceau"
     : "Voter pour passer (" + state.skipVotes + "/" + state.needed + ")";
   $("skip").className = state.skipVoted ? "voted" : "";
-  $("skip").onclick = () => ask("skip", current.id);
+  $("skip").onclick = () => ask("skip", track.id);
+}
+
+// Ignores case and accents.
+const plain = text => text.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();
+
+function selection() {
+  const words = plain($("search").value).split(/\s+/).filter(Boolean);
+  const by = $("filter").value;
+  const sort = $("sort").value;
+  let lines = queue.map((track, index) => ({ track, index })).filter(({ track }) => {
+    const text = plain(track.title + " " + track.artist);
+    return (!by || track.by === by) && words.every(word => text.includes(word));
+  });
+  if (sort !== "queue") lines.sort((a, b) => a.track[sort].localeCompare(b.track[sort], "fr", { sensitivity: "base" }));
+  // The queue starts a little before what is playing, unless something is being looked for.
+  else if (!words.length && !by) lines = lines.slice(Math.max(0, lastState.currentIndex - 3));
+  return lines;
+}
+
+function renderPlaylist() {
+  const state = lastState;
+  if (!state) return;
+  renderNow(state);
+  $("share").checked = state.share;
+  $("downloadBox").hidden = !state.downloads;
+  $("zip").href = address("/api/zip");
   $("hint").textContent = state.control === "VOTE" ? "Un morceau passe en suivant quand la majorité vote pour lui." : "";
-  const items = state.tracks.map(track => {
-    const li = document.createElement("li");
-    li.textContent = (track.current ? (state.playing ? "▶ " : "⏸ ") : "") + track.title;
-    if (track.current) li.className = "current";
-    const detail = document.createElement("small");
-    detail.textContent = track.artist + " · " + time(track.duration) + " · ajouté par " + track.by;
-    li.append(detail);
-    if (state.control !== "NONE" && !track.current) {
-      const button = document.createElement("button");
+  // Rebuilding the list under a finger loses taps: only when something changed.
+  const picture = JSON.stringify([queueVersion, state.currentIndex, state.control, state.needed, state.voted,
+    state.downloads, state.private, state.promoted, limit, $("search").value, $("sort").value, $("filter").value, token]);
+  if (picture === lastPlaylist) return;
+  lastPlaylist = picture;
+
+  const lines = selection();
+  const items = lines.slice(0, limit).map(({ track, index }) => {
+    const current = index === state.currentIndex;
+    const li = element("li", "", current ? "current" : "");
+    const box = element("div", "", "cover");
+    cover(box, track.id);
+    const info = element("div", "", "info");
+    info.append(element("div", track.title),
+      element("small", track.artist + " · " + time(track.duration)),
+      element("small", "ajouté par " + track.by));
+    const soon = state.promoted.includes(track.id);
+    if (index === state.currentIndex + 1) info.append(element("small", "⏭ Suivant"));
+    else if (soon) info.append(element("small", "⏫ Passe bientôt (voté)"));
+    if (state.control !== "NONE" && !current
+        && (state.control === "FREE" || (!soon && index !== state.currentIndex + 1))) {
+      const vote = state.voted[track.id];
+      const button = element("button", state.control === "FREE" ? "Jouer"
+        : "Voter pour la suite" + (vote && vote.votes ? " (" + vote.votes + "/" + state.needed + ")" : ""));
       button.type = "button";
-      button.textContent = state.control === "FREE" ? "Jouer"
-        : "Voter pour la suite" + (track.votes ? " (" + track.votes + "/" + state.needed + ")" : "");
-      if (track.voted) button.className = "voted";
+      if (vote && vote.voted) button.className = "voted";
       button.onclick = () => ask("choose", track.id);
-      li.append(button);
+      info.append(button);
     }
-    if (track.download) {
-      const link = document.createElement("a");
-      link.textContent = "⬇ Télécharger";
+    if (state.downloads && (track.by === state.you || !state.private.includes(track.by))) {
+      const link = element("a", "⬇ Télécharger");
       link.href = address("/api/download", { id: track.id });
-      li.append(link);
+      info.append(link);
     }
+    li.append(box, info);
     return li;
   });
-  if (!items.length) {
-    const li = document.createElement("li");
-    li.textContent = "La playlist est vide pour l'instant.";
-    items.push(li);
-  }
+  if (!items.length) items.push(element("li", queue.length ? "Aucun résultat." : "La playlist est vide pour l'instant."));
   $("tracks").replaceChildren(...items);
+  $("more").hidden = lines.length <= limit;
 }
+
+for (const id of ["search", "sort", "filter"]) {
+  $(id).addEventListener("input", () => { limit = 100; renderPlaylist(); });
+}
+$("more").addEventListener("click", () => { limit += 100; renderPlaylist(); });
+
+const pickResults = {
+  ADDED: "Ajouté à la playlist.",
+  ALREADY: "Ce morceau est déjà dans la playlist.",
+  LIMIT: "Tu as atteint la limite de 30 morceaux.",
+  FAILED: "Impossible de l'ajouter."
+};
+
+function renderCatalogue() {
+  const state = lastState;
+  if (!state) return;
+  $("browse").hidden = !state.catalogueName;
+  const open = !$("catalogue").hidden && !!state.catalogueName;
+  $("browse").textContent = (open ? "Fermer « " : "Choisir dans « ") + state.catalogueName + " »";
+  if (!state.catalogueName) $("catalogue").hidden = true;
+  if (!open) return;
+  const picture = JSON.stringify([catalogueVersion, queueVersion, catalogueLimit, $("catalogueSearch").value, token]);
+  if (picture === shownCatalogue) return;
+  shownCatalogue = picture;
+  const words = plain($("catalogueSearch").value).split(/\s+/).filter(Boolean);
+  const found = catalogue.filter(track => words.every(word => plain(track.title + " " + track.artist).includes(word)));
+  const queued = new Set(queue.map(track => track.id));
+  const items = found.slice(0, catalogueLimit).map(track => {
+    const li = element("li");
+    const box = element("div", "", "cover");
+    cover(box, track.id);
+    const info = element("div", "", "info");
+    info.append(element("div", track.title), element("small", track.artist + " · " + time(track.duration)));
+    const button = element("button", queued.has(track.id) ? "Dans la playlist" : "＋ Ajouter");
+    button.type = "button";
+    button.disabled = queued.has(track.id);
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const response = await post("/api/pick", { id: track.id });
+        $("picked").textContent = pickResults[(await response.json()).result] || pickResults.FAILED;
+      } catch (e) {
+        $("picked").textContent = pickResults.FAILED;
+        button.disabled = false;
+      }
+    };
+    info.append(button);
+    li.append(box, info);
+    return li;
+  });
+  if (!items.length) items.push(element("li", "Aucun résultat."));
+  $("catalogueTracks").replaceChildren(...items);
+  $("catalogueMore").hidden = found.length <= catalogueLimit;
+}
+$("browse").addEventListener("click", () => {
+  $("catalogue").hidden = !$("catalogue").hidden;
+  shownCatalogue = "";
+  renderCatalogue();
+});
+$("catalogueSearch").addEventListener("input", () => { catalogueLimit = 50; renderCatalogue(); });
+$("catalogueMore").addEventListener("click", () => { catalogueLimit += 50; renderCatalogue(); });
+
+let wakeLock = null;
+$("partyOpen").addEventListener("click", () => {
+  $("qr").src = address("/api/qr");
+  $("partyCode").textContent = "Code " + code;
+  $("party").hidden = false;
+  // Both are optional: not every browser allows them.
+  if ($("party").requestFullscreen) $("party").requestFullscreen().catch(() => {});
+  if (navigator.wakeLock) navigator.wakeLock.request("screen").then(lock => { wakeLock = lock; }).catch(() => {});
+});
+function closeParty() {
+  $("party").hidden = true;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (wakeLock) wakeLock.release().catch(() => {});
+  wakeLock = null;
+}
+$("partyClose").addEventListener("click", closeParty);
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) closeParty(); });
+
+function showPanel(name) {
+  for (const tab of document.querySelectorAll("nav button")) {
+    const chosen = tab.dataset.panel === name;
+    tab.setAttribute("aria-selected", chosen);
+    $(tab.dataset.panel).hidden = !chosen;
+  }
+  if (name === "chatPanel") {
+    unread = 0;
+    $("unread").textContent = "";
+    $("messages").scrollTop = $("messages").scrollHeight;
+  }
+}
+for (const tab of document.querySelectorAll("nav button")) tab.onclick = () => showPanel(tab.dataset.panel);
 
 function ghost(emoji) {
   const span = document.createElement("span");
@@ -193,7 +498,7 @@ function ghost(emoji) {
   span.textContent = emoji;
   span.style.left = (5 + Math.random() * 75) + "vw";
   span.addEventListener("animationend", () => span.remove());
-  document.body.append(span);
+  (document.fullscreenElement || document.body).append(span);
 }
 
 function renderMessages(messages) {
@@ -208,6 +513,7 @@ function renderMessages(messages) {
     name.textContent = message.name + " ";
     line.append(name, message.text);
     box.append(line);
+    if (!first && $("chatPanel").hidden) $("unread").textContent = " (" + (++unread) + ")";
     if (message.reaction && !first) ghost(message.text);
   }
   if (first && lastMessage < 0) lastMessage = 0;
@@ -315,6 +621,20 @@ async function update() {
   const state = await response.json();
   // The answer is about half a round trip old.
   state.received = (sent + performance.now()) / 2;
+  if (state.version !== queueVersion) {
+    const list = await fetch(address("/api/queue"));
+    if (!list.ok) return list.status;
+    const answer = await list.json();
+    queue = answer.tracks;
+    queueVersion = answer.version;
+  }
+  if (state.catalogueVersion !== catalogueVersion) {
+    const list = await fetch(address("/api/catalogue"));
+    if (!list.ok) return list.status;
+    const answer = await list.json();
+    catalogue = answer.tracks;
+    catalogueVersion = answer.version;
+  }
   measure(state);
   lastState = state;
   show(true);
@@ -354,29 +674,43 @@ const results = {
   FAILED: "L'envoi a échoué, réessaie."
 };
 
-// One song at a time, with its progress.
-$("file").addEventListener("change", () => {
-  const file = $("file").files[0];
-  if (!file) return;
-  if (file.size > 100 * 1024 * 1024) {
-    $("upload").textContent = results.TOO_BIG;
-    return;
-  }
-  const request = new XMLHttpRequest();
-  const done = text => { $("upload").textContent = text; $("file").disabled = false; $("file").value = ""; };
-  request.open("POST", address("/api/upload", { name: file.name }));
-  request.upload.onprogress = event => {
-    if (event.lengthComputable) $("upload").textContent = "Envoi… " + Math.round(100 * event.loaded / event.total) + " %";
-  };
-  request.onload = () => {
-    let result;
-    try { result = JSON.parse(request.responseText).result; } catch (e) {}
-    done(results[result] || results.FAILED);
-  };
-  request.onerror = () => done(results.FAILED);
+// Sends one file; the answer is the result's name.
+function send(file, progress) {
+  return new Promise(done => {
+    if (file.size > 100 * 1024 * 1024) return done("TOO_BIG");
+    const request = new XMLHttpRequest();
+    request.open("POST", address("/api/upload", { name: file.name }));
+    request.upload.onprogress = event => { if (event.lengthComputable) progress(event.loaded / event.total); };
+    request.onload = () => {
+      let result;
+      try { result = JSON.parse(request.responseText).result; } catch (e) {}
+      done(results[result] ? result : "FAILED");
+    };
+    request.onerror = () => done("FAILED");
+    request.send(file);
+  });
+}
+
+// One song at a time, so that a slow network does not make them all fail.
+$("file").addEventListener("change", async () => {
+  const files = [...$("file").files];
+  if (!files.length) return;
   $("file").disabled = true;
-  $("upload").textContent = "Envoi…";
-  request.send(file);
+  $("progress").hidden = false;
+  let added = 0;
+  const failures = [];
+  for (const [i, file] of files.entries()) {
+    $("upload").textContent = "Envoi " + (i + 1) + "/" + files.length + " : " + file.name;
+    const result = await send(file, part => { $("progress").value = (i + part) / files.length; });
+    if (result === "ADDED") added++;
+    else failures.push(file.name + " : " + results[result]);
+    if (result === "LIMIT" || result === "FULL") break;
+  }
+  $("upload").textContent = [added ? added + (added > 1 ? " morceaux ajoutés." : " morceau ajouté.") : "", ...failures].join(" ");
+  $("progress").hidden = true;
+  $("progress").value = 0;
+  $("file").disabled = false;
+  $("file").value = "";
 });
 
 async function say(text) {
@@ -414,6 +748,8 @@ $("join").addEventListener("submit", async event => {
       return;
     }
     token = (await response.json()).token;
+    queueVersion = -1;
+    catalogueVersion = 0;
     try { localStorage.setItem(key(), token); localStorage.setItem("jam-code", code); } catch (e) {}
     lastMessage = -1;
     $("messages").replaceChildren();

@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -16,6 +17,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.util.LruCache
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -25,8 +27,11 @@ import code.name.monkey.retromusic.extensions.uri
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.MusicService
+import com.bumptech.glide.Glide
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /** The Jam in progress, if any. */
 object Jam {
@@ -84,6 +89,25 @@ class JamService : Service() {
     private var copied: List<Song> = emptyList()
     private var copiedFor: JamSession? = null
 
+    private val covers = LruCache<Long, ByteArray>(40)
+
+    /** Called on a server thread: loading may take a moment. */
+    private fun readCover(id: Long): ByteArray? {
+        covers.get(id)?.let { return it }
+        val song = songs[id] ?: Jam.session?.catalogue?.songs?.get(id) ?: return null
+        return runCatching {
+            val request = Glide.with(applicationContext).asBitmap().load(coverModel(song))
+                .centerCrop().submit(COVER_SIZE, COVER_SIZE)
+            try {
+                val output = ByteArrayOutputStream()
+                request.get(10, TimeUnit.SECONDS).compress(Bitmap.CompressFormat.JPEG, 80, output)
+                output.toByteArray().also { covers.put(id, it) }
+            } finally {
+                Glide.with(applicationContext).clear(request)
+            }
+        }.getOrNull()
+    }
+
     private fun openSong(id: Long): JamAudio? = runCatching {
         val song = songs[id] ?: return null
         val extension = song.data.substringAfterLast('.', "mp3")
@@ -120,7 +144,14 @@ class JamService : Service() {
                     }
                 }
                 session.currentIndex = music.position
-                session.votes.onCurrentSong(music.playingQueue.getOrNull(music.position)?.id)
+                val current = music.playingQueue.getOrNull(music.position)?.id
+                session.votes.onCurrentSong(current)
+                // Once played, a voted song may be voted for again.
+                current?.let(session.promoted::remove)
+                if (music.isPlaying) {
+                    session.tracks.getOrNull(music.position)?.takeIf { it.id == current }
+                        ?.let(session::record)
+                }
                 session.playing = music.isPlaying
                 session.position = music.songProgressMillis.toLong()
                 session.positionAt = System.currentTimeMillis()
@@ -147,9 +178,11 @@ class JamService : Service() {
                 val from = indexOf(action.songId)
                 val current = music.position
                 if (from < 0 || from == current) return
+                val to = JamSongs.promotionTarget(
+                    music.playingQueue.map { it.id }, current, from, session.promoted
+                )
                 session.promoted.add(action.songId)
-                // Taking a song from before the current one shifts the current one back.
-                music.moveSong(from, if (from > current) current + 1 else current)
+                music.moveSong(from, to)
             }
         }
     }
@@ -165,19 +198,35 @@ class JamService : Service() {
                 file.delete()
                 return@post
             }
-            session.owners[song.id] = guest
-            if (music.playingQueue.isEmpty()) {
-                music.openQueue(listOf(song), 0, false)
-            } else {
-                val next = (music.position + 1).coerceIn(0, music.playingQueue.size)
-                val upcoming = music.playingQueue.drop(next).map { queued ->
-                    session.owners[queued.id]
-                        ?: session.hostName.takeIf { queued.id in session.promoted }
-                }
-                music.addSong(next + JamSongs.insertionIndex(upcoming, guest), song)
-            }
+            session.received[song.id] = song
+            enqueue(session, music, song, guest)
         }
         return true
+    }
+
+    private fun enqueue(session: JamSession, music: MusicService, song: Song, guest: String) {
+        session.owners[song.id] = guest
+        if (music.playingQueue.isEmpty()) {
+            music.openQueue(listOf(song), 0, false)
+        } else {
+            val next = (music.position + 1).coerceIn(0, music.playingQueue.size)
+            val upcoming = music.playingQueue.drop(next).map { queued ->
+                session.owners[queued.id]
+                    ?: session.hostName.takeIf { queued.id in session.promoted }
+            }
+            music.addSong(next + JamSongs.insertionIndex(upcoming, guest), song)
+        }
+    }
+
+    private fun pick(session: JamSession, id: Long, guest: String) {
+        val music = player
+        val song = session.catalogue.songs[id]
+        if (Jam.session === session && music != null && song != null &&
+            music.playingQueue.none { it.id == id }
+        ) {
+            enqueue(session, music, song, guest)
+        }
+        session.picking.remove(id)
     }
 
     /** Null if the file is not an audio file that can be read. */
@@ -238,6 +287,8 @@ class JamService : Service() {
         server?.stop()
         session.perform = { action -> handler.post { perform(session, action) } }
         session.audio = ::openSong
+        session.cover = ::readCover
+        session.pick = { id, guest -> handler.post { pick(session, id, guest) } }
         if (!bound) {
             // Files of a Jam that ended abruptly.
             songsDirectory.deleteRecursively()
@@ -325,6 +376,7 @@ class JamService : Service() {
     }
 
     private companion object {
+        const val COVER_SIZE = 400
         const val CHANNEL = "jam"
         const val NOTIFICATION_ID = 42
         const val PREFERRED_PORT = 8765

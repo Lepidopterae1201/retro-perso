@@ -62,6 +62,9 @@ class JamVotes(private val now: () -> Long = System::currentTimeMillis) {
     @Synchronized
     fun hasVotedNext(guest: String, id: Long) = next[id]?.contains(guest) == true
 
+    @Synchronized
+    fun chosen(): List<Long> = next.keys.toList()
+
     /** [id] is the song the guest saw playing, so that a late tap does not skip the next one. */
     @Synchronized
     fun requestSkip(guest: String, id: Long): JamAction? {

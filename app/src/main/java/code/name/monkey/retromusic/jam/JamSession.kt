@@ -1,5 +1,6 @@
 package code.name.monkey.retromusic.jam
 
+import code.name.monkey.retromusic.model.Song
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 
@@ -21,6 +22,56 @@ class JamSession(val hostName: String) {
     /** Copy of the player queue, which is the Jam playlist. */
     @Volatile
     var tracks: List<JamTrack> = emptyList()
+        set(value) {
+            field = value
+            queueVersion++
+        }
+
+    /** Tells pages when to fetch the playlist again. */
+    @Volatile
+    var queueVersion = 0
+        private set
+
+    /** A playlist of the host which guests may pick from; empty until the host opens one. */
+    class Catalogue(
+        val name: String = "",
+        val tracks: List<JamTrack> = emptyList(),
+        val songs: Map<Long, Song> = emptyMap(),
+        val version: Int = 0,
+    )
+
+    @Volatile
+    var catalogue = Catalogue()
+        private set
+
+    fun offer(name: String, tracks: List<JamTrack>, songs: Map<Long, Song> = emptyMap()) {
+        catalogue = Catalogue(name, tracks, songs, catalogue.version + 1)
+    }
+
+    /** Adds a song of the catalogue to the queue for a guest; set by the service. */
+    @Volatile
+    var pick: (Long, String) -> Unit = { _, _ -> }
+
+    /** Songs picked but not yet in the queue, so that a double tap adds one. */
+    val picking: MutableSet<Long> = ConcurrentHashMap.newKeySet()
+
+    /** What was played, in order, for the summary at the end. */
+    private val history = ArrayList<JamTrack>()
+
+    val played: List<JamTrack>
+        @Synchronized get() = history.toList()
+
+    @Synchronized
+    fun record(track: JamTrack) {
+        if (history.lastOrNull()?.id != track.id) history.add(track)
+    }
+
+    /** Files sent by guests, which the host may keep before ending the Jam. */
+    val received = ConcurrentHashMap<Long, Song>()
+
+    /** Small picture of a song of the playlist, as JPEG; set by the service. */
+    @Volatile
+    var cover: (Long) -> ByteArray? = { null }
 
     @Volatile
     var currentIndex: Int = -1

@@ -54,7 +54,7 @@ class JamServer(
                     session.votes.requestSong(name, id)
                 }
                 action?.let(session.perform)
-                json(state(name))
+                json(state(name).put("accepted", action != null))
             }
 
             request.method == Method.GET && request.uri == "/api/state" -> {
@@ -62,6 +62,12 @@ class JamServer(
                     ?: return error(Response.Status.UNAUTHORIZED)
                 session.votes.saw(name)
                 json(state(name, params["since"]?.toLongOrNull()))
+            }
+
+            request.method == Method.POST && request.uri == "/api/pick" -> {
+                val name = session.guestName(params["token"].orEmpty())
+                    ?: return error(Response.Status.UNAUTHORIZED)
+                result(pick(name, params["id"]?.toLongOrNull()))
             }
 
             request.method == Method.POST && request.uri == "/api/say" -> {
@@ -94,7 +100,11 @@ class JamServer(
         val guest = session.guestName(params["token"].orEmpty())
             ?: return error(Response.Status.UNAUTHORIZED)
         if (request.uri == "/api/zip") return zip(guest)
+        if (request.uri == "/api/queue") return json(queue())
+        if (request.uri == "/api/catalogue") return json(catalogue())
+        if (request.uri == "/api/qr") return qr(request.headers["host"].orEmpty())
         val id = params["id"]?.toLongOrNull() ?: return error(Response.Status.BAD_REQUEST)
+        if (request.uri == "/api/cover") return cover(id)
         val all = session.tracks
         val current = all.getOrNull(session.currentIndex)?.id
         val allowed = if (request.uri == "/api/audio") {
@@ -147,6 +157,64 @@ class JamServer(
         addHeader("Content-Disposition", "attachment; filename*=UTF-8''$encoded")
     }
 
+    private fun pick(guest: String, id: Long?): String {
+        if (session.catalogue.tracks.none { it.id == id } || id == null) return "FAILED"
+        if (session.tracks.any { it.id == id } || !session.picking.add(id)) return "ALREADY"
+        if (!session.reserveUpload(guest)) {
+            session.picking.remove(id)
+            return "LIMIT"
+        }
+        session.pick(id, guest)
+        return "ADDED"
+    }
+
+    private fun catalogue(): JSONObject {
+        val catalogue = session.catalogue
+        return JSONObject()
+            .put("version", catalogue.version)
+            .put("tracks", list(catalogue.tracks))
+    }
+
+    /** The invitation as a picture, for the big screen; [host] is the address the page used. */
+    private fun qr(host: String): Response {
+        if (!host.matches(ADDRESS)) return error(Response.Status.BAD_REQUEST)
+        val svg = JamQr.svg("http://$host/?code=${session.code}")
+        return respond(Response.Status.OK, "image/svg+xml", svg)
+    }
+
+    /** The whole playlist, fetched by a page when its version changes. */
+    private fun queue(): JSONObject {
+        // Read the version first: a change in between is then fetched again.
+        val version = session.queueVersion
+        return JSONObject().put("version", version).put("tracks", list(session.tracks))
+    }
+
+    private fun list(songs: List<JamTrack>): JSONArray {
+        val tracks = JSONArray()
+        songs.take(MAX_QUEUE).forEach {
+            tracks.put(
+                JSONObject()
+                    // As text: ids do not fit in every JavaScript number.
+                    .put("id", it.id.toString())
+                    .put("title", it.title)
+                    .put("artist", it.artist)
+                    .put("duration", it.duration)
+                    .put("by", it.addedBy)
+            )
+        }
+        return tracks
+    }
+
+    private fun cover(id: Long): Response {
+        if (session.tracks.none { it.id == id } && session.catalogue.tracks.none { it.id == id }) {
+            return error(Response.Status.NOT_FOUND)
+        }
+        val image = session.cover(id) ?: return error(Response.Status.NOT_FOUND)
+        return newFixedLengthResponse(
+            Response.Status.OK, "image/jpeg", image.inputStream(), image.size.toLong()
+        ).apply { addHeader("Cache-Control", "private, max-age=86400") }
+    }
+
     private fun upload(request: IHTTPSession): Response {
         val params = request.parameters.mapValues { it.value.firstOrNull().orEmpty() }
         if (!params["code"].equals(session.code, ignoreCase = true)) {
@@ -165,27 +233,18 @@ class JamServer(
 
     /** [since] is the last message the page has; null when it asks for none. */
     private fun state(guest: String, since: Long? = null): JSONObject {
-        val tracks = JSONArray()
         val all = session.tracks
         val current = session.currentIndex
         val votes = session.votes
         votes.onCurrentSong(all.getOrNull(current)?.id)
-        // The queue may be a whole library: send what surrounds the current song.
-        val from = (current - BEFORE).coerceAtLeast(0)
-        for (index in from until minOf(all.size, from + WINDOW)) {
-            val track = all[index]
-            tracks.put(
+        // Only the songs someone voted for.
+        val voted = JSONObject()
+        votes.chosen().forEach {
+            voted.put(
+                it.toString(),
                 JSONObject()
-                    // As text: ids do not fit in every JavaScript number.
-                    .put("id", track.id.toString())
-                    .put("download", session.mayDownload(track.id, guest))
-                    .put("votes", votes.nextVotes(track.id))
-                    .put("voted", votes.hasVotedNext(guest, track.id))
-                    .put("title", track.title)
-                    .put("artist", track.artist)
-                    .put("duration", track.duration)
-                    .put("by", track.addedBy)
-                    .put("current", index == current)
+                    .put("votes", votes.nextVotes(it))
+                    .put("voted", votes.hasVotedNext(guest, it))
             )
         }
         val messages = JSONArray()
@@ -216,7 +275,13 @@ class JamServer(
             .put("skipVotes", votes.skipVotes())
             .put("skipVoted", votes.hasVotedSkip(guest))
             .put("guests", JSONArray(session.guests))
-            .put("tracks", tracks)
+            .put("version", session.queueVersion)
+            .put("currentIndex", current)
+            .put("voted", voted)
+            .put("promoted", JSONArray(session.promoted.map { it.toString() }))
+            .put("catalogueName", session.catalogue.name)
+            .put("catalogueVersion", session.catalogue.version)
+            .put("private", JSONArray(session.keptPrivate.toList()))
     }
 
     private fun json(body: JSONObject) =
@@ -234,9 +299,9 @@ class JamServer(
     private companion object {
         const val MAX_FORM = 4096L
         val CONTROLS = setOf("/api/skip", "/api/choose")
-        val MEDIA = setOf("/api/audio", "/api/download", "/api/zip")
+        val MEDIA = setOf("/api/audio", "/api/download", "/api/zip", "/api/cover", "/api/queue", "/api/catalogue", "/api/qr")
+        val ADDRESS = Regex("[0-9.]{7,15}(:[0-9]{1,5})?|localhost(:[0-9]{1,5})?")
         const val MAX_ZIP = 200
-        const val BEFORE = 5
-        const val WINDOW = 200
+        const val MAX_QUEUE = 5000
     }
 }
