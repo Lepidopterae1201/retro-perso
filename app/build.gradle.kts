@@ -40,6 +40,8 @@ android {
 
     buildTypes {
         getByName("release") {
+            // Own identity, so that it installs next to the store version.
+            applicationIdSuffix = ".perso"
             isShrinkResources = true
             isMinifyEnabled = true
             proguardFiles(

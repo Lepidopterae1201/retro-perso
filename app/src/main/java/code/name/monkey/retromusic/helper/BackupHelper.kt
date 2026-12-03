@@ -184,8 +184,12 @@ object BackupHelper : KoinComponent {
     }
 
     private fun restorePreferences(context: Context, zipIn: ZipInputStream, zipEntry: ZipEntry) {
+        // The backup may come from a build with another application id.
+        val name = zipEntry.getFileName().let {
+            if (it.endsWith("_preferences.xml")) "${BuildConfig.APPLICATION_ID}_preferences.xml" else it
+        }
         val file = File(
-            context.filesDir.parent!! + File.separator + "shared_prefs" + File.separator + zipEntry.getFileName()
+            context.filesDir.parent!! + File.separator + "shared_prefs" + File.separator + name
         )
         if (file.exists()) {
             file.delete()
