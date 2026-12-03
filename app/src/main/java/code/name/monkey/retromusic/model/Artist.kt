@@ -32,6 +32,9 @@ data class Artist(
         name = artistName
     }
 
+    /** Set when this artist is one of several credited on its songs. */
+    var splitName: String? = null
+
     var name: String = "-"
         get() {
             val name = if (isAlbumArtist) getAlbumArtistName()
@@ -129,7 +132,7 @@ data class Artist(
     }
 
     private fun getArtistName(): String {
-        return safeGetFirstAlbum().safeGetFirstSong().artistName
+        return splitName ?: safeGetFirstAlbum().safeGetFirstSong().artistName
     }
 
     private fun getAlbumArtistName(): String? {

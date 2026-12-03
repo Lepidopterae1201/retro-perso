@@ -20,16 +20,20 @@ import code.name.monkey.retromusic.db.MarkerEntity
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.materialDialog
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.fragments.LibraryViewModel
+import code.name.monkey.retromusic.fragments.ReloadType
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import com.google.android.material.chip.Chip
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
+import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
 /** Tags, comments and markers of one song. */
 class TagsCommentsDialog : DialogFragment() {
 
     private val repository by inject<TagRepository>()
+    private val libraryViewModel by activityViewModel<LibraryViewModel>()
     private lateinit var binding: DialogTagsCommentsBinding
     private lateinit var song: Song
 
@@ -56,6 +60,7 @@ class TagsCommentsDialog : DialogFragment() {
         }
         // A position only makes sense for the song being played.
         binding.addMarker.isVisible = MusicPlayerRemote.currentSong.id == song.id
+        showArtists()
         refresh()
         return materialDialog(R.string.action_tags_comments)
             .setView(binding.root)
@@ -89,6 +94,35 @@ class TagsCommentsDialog : DialogFragment() {
             binding.markerList.removeAllViews()
             markers.forEach { marker -> addMarkerRow(marker) }
         }
+    }
+
+    private fun showArtists() {
+        binding.artistList.removeAllViews()
+        val custom = ArtistSettings.overrides
+        val default = ArtistSettings.defaultSeparators
+        ArtistSplitter.credits(song.artistName, song.title).forEach { credit ->
+            val separators = custom[credit] ?: default
+            val row = ItemAnnotationBinding.inflate(layoutInflater, binding.artistList, true)
+            row.label.text = getString(
+                R.string.artists_of_song,
+                ArtistSplitter.split(credit, separators).joinToString(" • ")
+            )
+            row.delete.isVisible = false
+            row.edit.setOnClickListener {
+                requireContext().askSeparators(
+                    credit,
+                    separators,
+                    onReset = { applySeparators(credit, null) },
+                    onChosen = { applySeparators(credit, it) }
+                )
+            }
+        }
+    }
+
+    private fun applySeparators(credit: String, separators: String?) {
+        ArtistSettings.setOverride(credit, separators)
+        libraryViewModel.forceReload(ReloadType.Artists)
+        showArtists()
     }
 
     private fun addRow(

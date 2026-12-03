@@ -19,6 +19,9 @@ import code.name.monkey.retromusic.ALBUM_ARTIST
 import code.name.monkey.retromusic.helper.SortOrder
 import code.name.monkey.retromusic.model.Album
 import code.name.monkey.retromusic.model.Artist
+import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.tags.ArtistSettings
+import code.name.monkey.retromusic.tags.TagLogic
 import code.name.monkey.retromusic.util.PreferenceUtil
 import java.text.Collator
 
@@ -64,14 +67,14 @@ class RealArtistRepository(
             return Artist(Artist.VARIOUS_ARTISTS_ID, albums)
         }
 
-        val songs = songRepository.songs(
-            songRepository.makeSongCursor(
-                AudioColumns.ARTIST_ID + "=?",
-                arrayOf(artistId.toString()),
-                getSongLoaderSortOrder()
-            )
-        )
-        return Artist(artistId, albumRepository.splitIntoAlbums(songs))
+        val songs = allSongs()
+        val artists = splitSongs(songs)
+        artists.firstOrNull { it.id == artistId }?.let { return it }
+        // Id of a combined tag such as "A & B": open the first of its artists.
+        val split = ArtistSettings.splitter()
+        val first = songs.firstOrNull { it.artistId == artistId }
+            ?.let { TagLogic.normalize(split(it.artistName, it.title).first()) }
+        return artists.firstOrNull { TagLogic.normalize(it.name) == first } ?: Artist.empty
     }
 
     override fun albumArtist(artistName: String): Artist {
@@ -100,14 +103,7 @@ class RealArtistRepository(
     }
 
     override fun artists(): List<Artist> {
-        val songs = songRepository.songs(
-            songRepository.makeSongCursor(
-                null, null,
-                getSongLoaderSortOrder()
-            )
-        )
-        val artists = splitIntoArtists(albumRepository.splitIntoAlbums(songs))
-        return sortArtists(artists)
+        return sortArtists(splitSongs(allSongs()))
     }
 
     override fun artists(albums: List<Album>, albumArtistsOnly: Boolean): List<Artist> {
@@ -145,17 +141,37 @@ class RealArtistRepository(
     }
 
     override fun artists(query: String): List<Artist> {
-        val songs = songRepository.songs(
-            songRepository.makeSongCursor(
-                AudioColumns.ARTIST + " LIKE ?",
-                arrayOf("%$query%"),
-                getSongLoaderSortOrder()
-            )
-        )
-        val artists = splitIntoArtists(albumRepository.splitIntoAlbums(songs))
-        return sortArtists(artists)
+        val wanted = TagLogic.normalize(query)
+        return sortArtists(splitSongs(allSongs()).filter { wanted in TagLogic.normalize(it.name) })
     }
 
+    private fun allSongs(): List<Song> = songRepository.songs(
+        songRepository.makeSongCursor(null, null, getSongLoaderSortOrder())
+    )
+
+    /** One artist per individual name; a song appears under each of its artists. */
+    private fun splitSongs(songs: List<Song>): List<Artist> {
+        val split = ArtistSettings.splitter()
+        val names = LinkedHashMap<String, String>()
+        val songsByKey = LinkedHashMap<String, MutableList<Song>>()
+        songs.forEach { song ->
+            split(song.artistName, song.title).forEach { name ->
+                val key = TagLogic.normalize(name)
+                names.getOrPut(key) { name }
+                songsByKey.getOrPut(key) { mutableListOf() }.add(song)
+            }
+        }
+        return songsByKey.map { (key, artistSongs) ->
+            // Keep the system id for artists credited alone; derive a stable one otherwise.
+            val id = artistSongs.firstOrNull { TagLogic.normalize(it.artistName) == key }?.artistId
+                ?: -(1000L + (key.hashCode().toLong() and 0xffffffffL))
+            Artist(id, albumRepository.splitIntoAlbums(artistSongs))
+                .apply { splitName = names[key] }
+        }
+    }
+
+    fun splitIntoArtists(albums: List<Album>): List<Artist> =
+        splitSongs(albums.flatMap { it.songs })
 
     private fun splitIntoAlbumArtists(albums: List<Album>): List<Artist> {
         return albums.groupBy { it.albumArtist }
@@ -176,11 +192,6 @@ class RealArtistRepository(
             }
     }
 
-
-    fun splitIntoArtists(albums: List<Album>): List<Artist> {
-        return albums.groupBy { it.artistId }
-            .map { Artist(it.key, it.value) }
-    }
 
     private fun sortArtists(artists: List<Artist>): List<Artist> {
         val collator = Collator.getInstance()

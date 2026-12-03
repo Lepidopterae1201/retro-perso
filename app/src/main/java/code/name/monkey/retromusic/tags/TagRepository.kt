@@ -95,6 +95,18 @@ class TagRepository(
         dao.deleteSongTags(dao.songTags().filter { it.tagId == tag.id && it.songId == song.id })
     }
 
+    /** Tags carried by at least one of the songs. */
+    suspend fun tagsOfAny(songs: List<Song>): List<TagEntity> = synced {
+        val songIds = songs.map { it.id }.toSet()
+        val tagIds = dao.songTags().filter { it.songId in songIds }.map { it.tagId }.toSet()
+        dao.tags().filter { it.id in tagIds }
+    }
+
+    suspend fun removeTag(tag: TagEntity, songs: List<Song>) = synced {
+        val songIds = songs.map { it.id }.toSet()
+        dao.deleteSongTags(dao.songTags().filter { it.tagId == tag.id && it.songId in songIds })
+    }
+
     /** False when another tag already has this name. */
     suspend fun renameTag(tag: TagEntity, name: String): Boolean = synced {
         val key = TagLogic.normalize(name)
@@ -123,14 +135,18 @@ class TagRepository(
         dao.comments().filter { it.songId == song.id }
     }
 
-    suspend fun addComment(song: Song, text: String) = synced {
+    suspend fun addComment(song: Song, text: String) = addComment(listOf(song), text)
+
+    suspend fun addComment(songs: List<Song>, text: String) = synced {
         val now = System.currentTimeMillis()
-        dao.insertComment(
-            CommentEntity(
-                songId = song.id, path = song.data, duration = song.duration,
-                text = text, createdAt = now, updatedAt = now
+        songs.forEach { song ->
+            dao.insertComment(
+                CommentEntity(
+                    songId = song.id, path = song.data, duration = song.duration,
+                    text = text, createdAt = now, updatedAt = now
+                )
             )
-        )
+        }
     }
 
     suspend fun editComment(comment: CommentEntity, text: String) = synced {

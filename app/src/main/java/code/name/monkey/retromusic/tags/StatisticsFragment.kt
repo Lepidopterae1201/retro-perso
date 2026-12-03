@@ -89,7 +89,11 @@ class StatisticsFragment : AbsMainActivityFragment(R.layout.fragment_statistics)
 
         renderTimeline(shown, period, now)
         renderRanking(binding.topSongs, ListenStats.top(shown, 10) { "${it.title} · ${it.artist}" })
-        renderRanking(binding.topArtists, ListenStats.top(shown, 10) { it.artist })
+        val split = ArtistSettings.splitter()
+        val perArtist = shown.flatMap { listen ->
+            split(listen.artist, listen.title).map { listen.copy(artist = it) }
+        }
+        renderRanking(binding.topArtists, ListenStats.top(perArtist, 10) { it.artist })
         val unknown = getString(R.string.unknown_genre)
         renderRanking(binding.topGenres, ListenStats.top(shown, 10) { genres[it.songId] ?: unknown })
 

@@ -553,4 +553,13 @@
     <string name="invalid_time">Invalid time</string>
     <string name="listens_label">listens</string>
     <string name="listen_time_label">estimated listening time</string>
+    <string name="pref_artist_separators">Artist separators</string>
+    <string name="separators_help">Symbols separated by spaces, for example: &amp; ,\nLeave empty to never split.</string>
+    <string name="separators_reset">Default</string>
+    <string name="artists_of_song">Artists: %1$s</string>
+    <string name="action_batch_edit">Tags, notes and artists</string>
+    <string name="remove_tag">Remove a tag</string>
+    <string name="selected_songs">Selected songs: %1$d</string>
+    <string name="resulting_artists">Resulting artists</string>
+    <string name="changes_applied">Changes applied</string>
 </resources>

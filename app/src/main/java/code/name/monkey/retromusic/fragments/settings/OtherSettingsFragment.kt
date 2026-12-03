@@ -25,7 +25,11 @@ import code.name.monkey.retromusic.LAST_ADDED_CUTOFF
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.installLanguageAndRecreate
 import code.name.monkey.retromusic.fragments.LibraryViewModel
+import code.name.monkey.retromusic.fragments.ReloadType
 import code.name.monkey.retromusic.fragments.ReloadType.HomeSections
+import code.name.monkey.retromusic.tags.ArtistSettings
+import code.name.monkey.retromusic.tags.ArtistSplitter
+import code.name.monkey.retromusic.tags.askSeparators
 import code.name.monkey.retromusic.util.PreferenceUtil
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
@@ -58,6 +62,7 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             libraryViewModel.forceReload(HomeSections)
             true
         }
+        findPreference<Preference>("artist_separators_setting")?.let { setupArtistSeparators(it) }
         val languagePreference: Preference? = findPreference(LANGUAGE_NAME)
         languagePreference?.setOnPreferenceChangeListener { prefs, newValue ->
             setSummary(prefs, newValue)
@@ -73,6 +78,24 @@ class OtherSettingsFragment : AbsSettingsFragment() {
                     )
                 }
             }
+            true
+        }
+    }
+
+    private fun setupArtistSeparators(preference: Preference) {
+        preference.summary = ArtistSettings.defaultSeparators
+        preference.setOnPreferenceClickListener {
+            fun apply(separators: String) {
+                ArtistSettings.defaultSeparators = separators
+                preference.summary = separators
+                libraryViewModel.forceReload(ReloadType.Artists)
+            }
+            requireContext().askSeparators(
+                getString(R.string.pref_artist_separators),
+                ArtistSettings.defaultSeparators,
+                onReset = { apply(ArtistSplitter.DEFAULT_SEPARATORS) },
+                onChosen = { apply(it) }
+            )
             true
         }
     }

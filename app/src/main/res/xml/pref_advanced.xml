@@ -80,6 +80,12 @@
 
 
     </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
+    <androidx.preference.Preference
+        android:key="artist_separators_setting"
+        android:layout="@layout/list_item_view"
+        android:title="@string/pref_artist_separators"
+        app:icon="@drawable/ic_artist" />
+
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEListPreference
         android:defaultValue="auto"
         android:entries="@array/pref_language_names"

@@ -11,6 +11,12 @@
         android:paddingTop="8dp"
         android:paddingEnd="24dp">
 
+        <LinearLayout
+            android:id="@+id/artistList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
         <com.google.android.material.chip.ChipGroup
             android:id="@+id/tagGroup"
             android:layout_width="match_parent"

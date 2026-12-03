@@ -530,4 +530,13 @@
     <string name="invalid_time">Heure non valide</string>
     <string name="listens_label">écoutes</string>
     <string name="listen_time_label">temps d’écoute estimé</string>
+    <string name="pref_artist_separators">Séparateurs d’artistes</string>
+    <string name="separators_help">Symboles séparés par des espaces, par exemple : &amp; ,\nLaisse vide pour ne jamais séparer.</string>
+    <string name="separators_reset">Par défaut</string>
+    <string name="artists_of_song">Artistes : %1$s</string>
+    <string name="action_batch_edit">Tags, notes et artistes</string>
+    <string name="remove_tag">Retirer un tag</string>
+    <string name="selected_songs">Morceaux sélectionnés : %1$d</string>
+    <string name="resulting_artists">Artistes obtenus</string>
+    <string name="changes_applied">Modifications appliquées</string>
 </resources>

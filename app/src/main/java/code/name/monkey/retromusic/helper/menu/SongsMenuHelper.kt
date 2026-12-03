@@ -22,7 +22,7 @@ import code.name.monkey.retromusic.dialogs.DeleteSongsDialog
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.RealRepository
-import code.name.monkey.retromusic.tags.AddTagDialog
+import code.name.monkey.retromusic.tags.BatchEditDialog
 import code.name.monkey.retromusic.tags.TagRepository
 import code.name.monkey.retromusic.util.MusicUtil
 import kotlinx.coroutines.CoroutineScope
@@ -57,8 +57,8 @@ object SongsMenuHelper : KoinComponent {
                 }
                 return true
             }
-            R.id.action_add_tag -> {
-                AddTagDialog.show(activity, get<TagRepository>(), songs)
+            R.id.action_batch_edit -> {
+                BatchEditDialog.show(activity, get<TagRepository>(), songs)
                 return true
             }
             R.id.action_share -> {

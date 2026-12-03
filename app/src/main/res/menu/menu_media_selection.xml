@@ -21,8 +21,8 @@
         app:showAsAction="ifRoom" />
 
     <item
-        android:id="@+id/action_add_tag"
-        android:title="@string/add_tag"
+        android:id="@+id/action_batch_edit"
+        android:title="@string/action_batch_edit"
         app:showAsAction="never" />
 
     <item
