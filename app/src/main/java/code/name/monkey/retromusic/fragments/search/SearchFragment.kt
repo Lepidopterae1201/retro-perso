@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.fragments.search
 
 import android.app.Activity.RESULT_OK
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
@@ -23,6 +24,7 @@ import android.speech.RecognizerIntent
 import android.view.*
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import androidx.core.view.*
 import androidx.core.widget.doAfterTextChanged
@@ -73,6 +75,7 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
         binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         binding.voiceSearch.setOnClickListener { startMicSearch() }
         binding.clearText.setOnClickListener {
+            rememberSearch()
             binding.searchView.clearText()
             searchAdapter.swapDataSet(listOf())
         }
@@ -83,6 +86,7 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
                 } else {
                     job?.cancel()
                     libraryViewModel.clearSearchResult()
+                    showHistory()
                     TransitionManager.beginDelayedTransition(binding.appBarLayout)
                     binding.voiceSearch.isVisible = true
                     binding.clearText.isGone = true
@@ -103,6 +107,7 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
             showData(it)
         }
         setupChips()
+        showHistory()
         binding.chipMyTags.setOnClickListener {
             TagBrowserDialog().show(childFragmentManager, "TAG_BROWSER")
         }
@@ -125,6 +130,37 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
         binding.appBarLayout.statusBarForeground =
             MaterialShapeDrawable.createWithElevationOverlay(requireContext())
     }
+
+    private val preferences
+        get() = requireContext().getSharedPreferences("search_history", Context.MODE_PRIVATE)
+
+    private fun history() = SearchHistory.decode(preferences.getString(QUERY, "").orEmpty())
+
+    private fun rememberSearch() {
+        val query = _binding?.searchView?.text?.toString() ?: return
+        preferences.edit { putString(QUERY, SearchHistory.encode(SearchHistory.add(history(), query))) }
+    }
+
+    /** Recent searches, offered while the field is empty. */
+    private fun showHistory() {
+        val history = history()
+        binding.historyScroll.isVisible = history.isNotEmpty() && binding.searchView.text.isNullOrEmpty()
+        binding.historyGroup.removeAllViews()
+        history.forEach { past ->
+            addHistoryChip(past) { binding.searchView.setText(past) }
+        }
+        addHistoryChip(getString(R.string.clear_search_history)) {
+            preferences.edit { clear() }
+            showHistory()
+        }.setChipIconResource(R.drawable.ic_close)
+    }
+
+    private fun addHistoryChip(label: String, onClick: () -> Unit) =
+        Chip(requireContext()).also {
+            it.text = label
+            it.setOnClickListener { onClick() }
+            binding.historyGroup.addView(it)
+        }
 
     private fun setupChips() {
         val chips = binding.searchFilterGroup.children.map { it as Chip }
@@ -194,6 +230,7 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
         }
         this.query = query
         TransitionManager.beginDelayedTransition(binding.appBarLayout)
+        binding.historyScroll.isGone = true
         binding.voiceSearch.isGone = query.isNotEmpty()
         binding.clearText.isVisible = query.isNotEmpty()
         val filter = getFilter()
@@ -251,6 +288,7 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
 
     override fun onPause() {
         super.onPause()
+        rememberSearch()
         hideKeyboard(view)
     }
 

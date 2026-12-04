@@ -3,6 +3,7 @@ package code.name.monkey.retromusic.lyricsonline
 import code.name.monkey.retromusic.App
 import code.name.monkey.retromusic.model.Song
 import java.io.File
+import java.io.InputStream
 
 /** Lyrics chosen online, kept in the app: the music files are not modified. */
 object SavedLyrics {
@@ -20,6 +21,16 @@ object SavedLyrics {
     fun plain(song: Song): String? = file(song, "txt").takeIf { it.isFile }?.readText()
 
     fun isSaved(file: File) = file.parentFile == directory
+
+    fun all(): List<File> = directory.listFiles()?.filter { it.isFile }.orEmpty()
+
+    /** Restores one backed up file; lyrics already there are kept. */
+    fun restore(name: String, input: InputStream) {
+        if (!name.endsWith(".lrc") && !name.endsWith(".txt")) return
+        directory.mkdirs()
+        val target = File(directory, File(name).name)
+        if (!target.exists()) target.outputStream().use { input.copyTo(it) }
+    }
 
     fun save(song: Song, result: LyricsResult) {
         remove(song)

@@ -2,6 +2,7 @@ package code.name.monkey.retromusic.tags
 
 import code.name.monkey.retromusic.db.ListenEntity
 import java.util.Calendar
+import java.util.TimeZone
 
 object ListenStats {
     /** A playback counts after half of the song or four minutes, whichever comes first. */
@@ -18,6 +19,19 @@ object ListenStats {
         listens.groupingBy(key).eachCount().toList()
             .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
             .take(limit)
+
+    /** First and last instant of the local days picked, given as UTC midnights by the date picker. */
+    fun dayRange(first: Long, last: Long, zone: TimeZone = TimeZone.getDefault()): LongRange {
+        fun local(utc: Long, days: Int): Long {
+            val day = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utc }
+            return Calendar.getInstance(zone).apply {
+                clear()
+                set(day[Calendar.YEAR], day[Calendar.MONTH], day[Calendar.DAY_OF_MONTH])
+                add(Calendar.DAY_OF_MONTH, days)
+            }.timeInMillis
+        }
+        return local(first, 0)..local(last, 1) - 1
+    }
 
     /** [timeline] with the empty days or months between [from] and [to] shown as zero. */
     fun filledTimeline(listens: List<ListenEntity>, byMonth: Boolean, from: Long, to: Long): List<Pair<Long, Int>> {

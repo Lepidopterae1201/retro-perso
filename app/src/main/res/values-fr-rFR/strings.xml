@@ -521,6 +521,8 @@
     <string name="period_month">30 derniers jours</string>
     <string name="period_year">365 derniers jours</string>
     <string name="period_all">Depuis le début</string>
+    <string name="period_dates">Dates…</string>
+    <string name="clear_search_history">Effacer</string>
     <string name="clear_history_confirm">Effacer toutes les statistiques d’écoute ?</string>
     <string name="no_listens_yet">Aucune écoute sur cette période</string>
     <string name="unknown_genre">Genre inconnu</string>
@@ -608,4 +610,20 @@
     <string name="metadata_apply">Mettre dans les champs</string>
     <string name="metadata_title">Titre</string>
     <string name="metadata_track">Numéro de piste</string>
+    <string name="action_cut">Découper</string>
+    <string name="cut_keep">Garder la sélection</string>
+    <string name="cut_remove">La supprimer</string>
+    <string name="cut_start">Début</string>
+    <string name="cut_end">Fin</string>
+    <string name="cut_result_length">Résultat : %s</string>
+    <string name="cut_preview">Pré-écouter</string>
+    <string name="cut_save">Enregistrer</string>
+    <string name="cut_save_copy">Créer une copie</string>
+    <string name="cut_replace">Remplacer l’original</string>
+    <string name="cut_replace_confirm">%s va être réécrit. La partie retirée sera définitivement perdue. Les paroles synchronisées ne sont pas décalées.</string>
+    <string name="cut_copy_saved">Copie créée</string>
+    <string name="cut_replaced">Morceau remplacé</string>
+    <string name="cut_failed">Le morceau n’a pas pu être découpé.</string>
+    <string name="cut_unsupported">Seuls les MP3 et M4A peuvent être découpés.</string>
+    <string name="cut_pause">Pause</string>
 </resources>

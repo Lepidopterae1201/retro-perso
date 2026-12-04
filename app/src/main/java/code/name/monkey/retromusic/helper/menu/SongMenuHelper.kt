@@ -25,6 +25,7 @@ import code.name.monkey.retromusic.EXTRA_ALBUM_ID
 import code.name.monkey.retromusic.EXTRA_ARTIST_ID
 import code.name.monkey.retromusic.tags.openSongArtist
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.cut.CutActivity
 import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.dialogs.AddToPlaylistDialog
@@ -104,6 +105,10 @@ object SongMenuHelper : KoinComponent {
                         (activity as IPaletteColorHolder).paletteColor
                     )
                 activity.startActivity(tagEditorIntent)
+                return true
+            }
+            R.id.action_cut -> {
+                CutActivity.open(activity, song)
                 return true
             }
             R.id.action_tags_comments -> {

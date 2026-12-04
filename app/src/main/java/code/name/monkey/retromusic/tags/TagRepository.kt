@@ -1,6 +1,7 @@
 package code.name.monkey.retromusic.tags
 
 import androidx.annotation.Keep
+import code.name.monkey.retromusic.cut.CutPlan
 import code.name.monkey.retromusic.db.CommentEntity
 import code.name.monkey.retromusic.db.ListenEntity
 import code.name.monkey.retromusic.db.MarkerEntity
@@ -176,6 +177,17 @@ class TagRepository(
                 position = position, label = label
             )
         )
+    }
+
+    /** After a song was cut in place: markers follow their moment, those cut away are removed. */
+    suspend fun moveMarkers(song: Song, plan: CutPlan) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            for (marker in dao.markers().filter { it.path == song.data }) {
+                val position = plan.move(marker.position)
+                if (position == null) dao.deleteMarker(marker)
+                else dao.updateMarkers(listOf(marker.copy(position = position)))
+            }
+        }
     }
 
     suspend fun updateMarker(marker: MarkerEntity) = synced {

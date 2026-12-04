@@ -28,6 +28,7 @@ import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
 import code.name.monkey.retromusic.tags.ListenStats.Period
 import code.name.monkey.retromusic.util.MusicUtil
 import kotlinx.coroutines.launch
+import com.google.android.material.datepicker.MaterialDatePicker
 import org.koin.android.ext.android.inject
 
 /** Listening statistics on their own page. */
@@ -38,6 +39,7 @@ class StatisticsFragment : AbsMainActivityFragment(R.layout.fragment_statistics)
     private val binding get() = _binding!!
     private var listens: List<ListenEntity> = emptyList()
     private var genres: Map<Long, String> = emptyMap()
+    private var range: LongRange? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -45,6 +47,7 @@ class StatisticsFragment : AbsMainActivityFragment(R.layout.fragment_statistics)
         mainActivity.setSupportActionBar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         binding.periodGroup.setOnCheckedStateChangeListener { _, _ -> render() }
+        binding.chipDates.setOnClickListener { pickDates() }
         keepContentAboveBottomBars()
         load()
     }
@@ -77,7 +80,10 @@ class StatisticsFragment : AbsMainActivityFragment(R.layout.fragment_statistics)
     private fun render() {
         val period = period()
         val now = System.currentTimeMillis()
-        val shown = listens.filter { it.playedAt >= ListenStats.since(period, now) }
+        val dates = range.takeIf { binding.chipDates.isChecked }
+        val shown = listens.filter {
+            if (dates != null) it.playedAt in dates else it.playedAt >= ListenStats.since(period, now)
+        }
         binding.empty.isVisible = shown.isEmpty()
         binding.content.isVisible = shown.isNotEmpty()
         if (shown.isEmpty()) return
@@ -87,7 +93,10 @@ class StatisticsFragment : AbsMainActivityFragment(R.layout.fragment_statistics)
         binding.listenTime.text =
             MusicUtil.getReadableDurationString(shown.sumOf { it.duration })
 
-        renderTimeline(shown, period, now)
+        val to = dates?.last?.coerceAtMost(now) ?: now
+        val from = dates?.first ?: if (period == Period.ALL) shown.minOf { it.playedAt }
+        else ListenStats.since(period, now)
+        renderTimeline(shown, from, to)
         renderRanking(binding.topSongs, ListenStats.top(shown, 10) { "${it.title} · ${it.artist}" })
         val split = ArtistSettings.splitter()
         val perArtist = shown.flatMap { listen ->
@@ -103,11 +112,18 @@ class StatisticsFragment : AbsMainActivityFragment(R.layout.fragment_statistics)
         }
     }
 
-    private fun renderTimeline(shown: List<ListenEntity>, period: Period, now: Long) {
-        val byMonth = period == Period.YEAR || period == Period.ALL
-        val from = if (period == Period.ALL) shown.minOf { it.playedAt }
-        else ListenStats.since(period, now)
-        val timeline = ListenStats.filledTimeline(shown, byMonth, from, now)
+    private fun pickDates() {
+        val picker = MaterialDatePicker.Builder.dateRangePicker().build()
+        picker.addOnPositiveButtonClickListener {
+            range = ListenStats.dayRange(it.first, it.second)
+            render()
+        }
+        picker.show(childFragmentManager, "DATES")
+    }
+
+    private fun renderTimeline(shown: List<ListenEntity>, from: Long, to: Long) {
+        val byMonth = to - from > 62 * DateUtils.DAY_IN_MILLIS
+        val timeline = ListenStats.filledTimeline(shown, byMonth, from, to)
         val max = timeline.maxOf { it.second }.coerceAtLeast(1)
         val flags = if (byMonth) {
             DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_MONTH_DAY or

@@ -544,6 +544,8 @@
     <string name="period_month">Last 30 days</string>
     <string name="period_year">Last 365 days</string>
     <string name="period_all">All time</string>
+    <string name="period_dates">Dates…</string>
+    <string name="clear_search_history">Clear</string>
     <string name="clear_history_confirm">Erase all listening statistics?</string>
     <string name="no_listens_yet">No listens over this period</string>
     <string name="unknown_genre">Unknown genre</string>
@@ -631,4 +633,21 @@
     <string name="metadata_apply">Put in the fields</string>
     <string name="metadata_title">Title</string>
     <string name="metadata_track">Track number</string>
+    <string name="action_cut">Cut</string>
+    <string name="cut_keep">Keep the selection</string>
+    <string name="cut_remove">Remove it</string>
+    <string name="cut_start">Start</string>
+    <string name="cut_end">End</string>
+    <string name="cut_result_length">Result: %s</string>
+    <string name="cut_preview">Preview</string>
+    <string name="cut_save">Save</string>
+    <string name="cut_save_copy">Create a copy</string>
+    <string name="cut_replace">Replace the original</string>
+    <string name="cut_replace_confirm">%s will be overwritten. The removed part will be lost for good. Synced lyrics are not shifted.</string>
+    <string name="cut_copy_saved">Copy created</string>
+    <string name="cut_replaced">Song replaced</string>
+    <string name="cut_failed">The song could not be cut.</string>
+    <string name="cut_unsupported">Only MP3 and M4A songs can be cut.</string>
+    <string name="cut_pause">Pause</string>
+    <string name="cut_heard">%1$s / %2$s</string>
 </resources>

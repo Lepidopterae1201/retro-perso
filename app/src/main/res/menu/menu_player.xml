@@ -74,6 +74,11 @@
         android:orderInCategory="9"
         android:title="@string/action_clear_playing_queue" />
     <item
+        android:id="@+id/action_cut"
+        android:orderInCategory="10"
+        android:title="@string/action_cut"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_tags_comments"
         android:orderInCategory="10"
         android:title="@string/action_tags_comments" />

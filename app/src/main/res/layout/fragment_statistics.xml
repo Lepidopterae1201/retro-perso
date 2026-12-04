@@ -65,6 +65,14 @@
                     android:checkable="true"
                     android:checked="false"
                     android:text="@string/period_all" />
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipDates"
+                    style="@style/SearchChipStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checkable="true"
+                    android:checked="false"
+                    android:text="@string/period_dates" />
             </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
     </com.google.android.material.appbar.AppBarLayout>
