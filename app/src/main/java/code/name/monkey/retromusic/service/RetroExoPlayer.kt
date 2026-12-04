@@ -13,13 +13,13 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import code.name.monkey.retromusic.spoken.Spoken
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.extensions.uri
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.playback.Playback.PlaybackCallbacks
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackPitch
-import code.name.monkey.retromusic.util.PreferenceUtil.playbackSpeed
 import code.name.monkey.retromusic.util.logE
 
 class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.Listener {
@@ -60,7 +60,7 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
             Handler(Looper.getMainLooper()).post {
                 player.setMediaItem(mediaItem)
                 player.setAudioAttributes(audioAttributes, false)
-                player.playbackParameters = PlaybackParameters(playbackSpeed, playbackPitch)
+                player.playbackParameters = PlaybackParameters(Spoken.currentSpeed, playbackPitch)
 
                 player.addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(state: Int) {

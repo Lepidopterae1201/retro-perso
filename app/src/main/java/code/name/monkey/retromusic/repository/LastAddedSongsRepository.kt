@@ -14,6 +14,7 @@
 
 package code.name.monkey.retromusic.repository
 
+import code.name.monkey.retromusic.spoken.Spoken
 import android.database.Cursor
 import android.provider.MediaStore
 import code.name.monkey.retromusic.model.Album
@@ -38,7 +39,7 @@ class RealLastAddedRepository(
     private val artistRepository: RealArtistRepository
 ) : LastAddedRepository {
     override fun recentSongs(): List<Song> {
-        return songRepository.songs(makeLastAddedCursor())
+        return Spoken.musicOnly(songRepository.songs(makeLastAddedCursor()))
     }
 
     override fun recentAlbums(): List<Album> {

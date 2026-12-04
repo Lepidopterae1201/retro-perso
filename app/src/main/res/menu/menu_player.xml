@@ -28,6 +28,9 @@
         android:title="@string/now_playing_queue"
         app:showAsAction="always" />
     <item
+        android:id="@+id/action_chapters"
+        android:title="@string/chapters" />
+    <item
         android:id="@+id/action_playback_speed"
         android:icon="@drawable/ic_playback_speed"
         android:orderInCategory="4"
@@ -73,6 +76,11 @@
         android:id="@+id/action_clear_playing_queue"
         android:orderInCategory="9"
         android:title="@string/action_clear_playing_queue" />
+    <item
+        android:id="@+id/action_spoken"
+        android:orderInCategory="10"
+        android:title="@string/toggle_spoken"
+        app:showAsAction="never" />
     <item
         android:id="@+id/action_cut"
         android:orderInCategory="10"

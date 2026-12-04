@@ -639,4 +639,17 @@
     <string name="radio_search_failed">Recherche impossible. Vérifiez la connexion.</string>
     <string name="radio_failed">Impossible de lire cette station</string>
     <string name="radio_stop">Arrêter la radio</string>
+    <string name="mark_spoken">Marquer comme livres audio ou podcasts</string>
+    <string name="unmark_spoken">Ne plus traiter comme livres audio ou podcasts</string>
+    <string name="marked_spoken">Position et vitesse seront mémorisées pour ce dossier</string>
+    <string name="unmarked_spoken">Ce dossier est de nouveau de la musique</string>
+    <string name="chapters">Chapitres</string>
+    <string name="no_chapters">Ce fichier n’a pas de chapitres</string>
+    <string name="chapter_number">Chapitre %d</string>
+    <string name="spoken">Livres audio et podcasts</string>
+    <string name="toggle_spoken">Livre audio / podcast : ajouter ou retirer</string>
+    <string name="added_spoken">Ajouté aux livres audio et podcasts</string>
+    <string name="removed_spoken">Retiré des livres audio et podcasts</string>
+    <string name="spoken_resume">%1$s sur %2$s</string>
+    <string name="spoken_empty">Rien pour l’instant. Dans le menu d’un morceau, choisissez « Livre audio / podcast ».</string>
 </resources>

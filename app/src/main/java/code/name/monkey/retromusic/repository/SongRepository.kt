@@ -14,6 +14,7 @@
 
 package code.name.monkey.retromusic.repository
 
+import code.name.monkey.retromusic.spoken.Spoken
 import android.content.Context
 import android.database.Cursor
 import android.media.MediaMetadataRetriever
@@ -43,6 +44,9 @@ interface SongRepository {
 
     fun songs(): List<Song>
 
+    /** Music, audiobooks and podcasts alike; [songs] leaves the spoken ones out. */
+    fun allAudio(): List<Song>
+
     fun songs(cursor: Cursor?): List<Song>
 
     fun sortedSongs(cursor: Cursor?): List<Song>
@@ -58,9 +62,9 @@ interface SongRepository {
 
 class RealSongRepository(private val context: Context) : SongRepository {
 
-    override fun songs(): List<Song> {
-        return sortedSongs(makeSongCursor(null, null))
-    }
+    override fun songs(): List<Song> = Spoken.musicOnly(allAudio())
+
+    override fun allAudio(): List<Song> = sortedSongs(makeSongCursor(null, null))
 
     override fun songs(cursor: Cursor?): List<Song> {
         val songs = arrayListOf<Song>()
@@ -110,7 +114,9 @@ class RealSongRepository(private val context: Context) : SongRepository {
     }
 
     override fun songs(query: String): List<Song> {
-        return songs(makeSongCursor(AudioColumns.TITLE + " LIKE ?", arrayOf("%$query%")))
+        return Spoken.musicOnly(
+            songs(makeSongCursor(AudioColumns.TITLE + " LIKE ?", arrayOf("%$query%")))
+        )
     }
 
     override fun song(songId: Long): Song {
@@ -173,10 +179,12 @@ class RealSongRepository(private val context: Context) : SongRepository {
         var selectionFinal = selection
         var selectionValuesFinal = selectionValues
         if (!ignoreBlacklist) {
+            val spoken = if (VersionUtils.hasQ()) " OR is_audiobook=1" else ""
+            val listed = "(($IS_MUSIC) OR is_podcast=1$spoken)"
             selectionFinal = if (selection != null && selection.trim() != "") {
-                "$IS_MUSIC AND $selectionFinal"
+                "$listed AND $selectionFinal"
             } else {
-                IS_MUSIC
+                listed
             }
 
             // Whitelist

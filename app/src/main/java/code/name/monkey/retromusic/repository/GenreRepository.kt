@@ -14,6 +14,7 @@
 
 package code.name.monkey.retromusic.repository
 
+import code.name.monkey.retromusic.spoken.Spoken
 import android.content.ContentResolver
 import android.database.Cursor
 import android.provider.BaseColumns
@@ -56,7 +57,7 @@ class RealGenreRepository(
         // so we need to get songs without a genre a different way.
         return if (genreId == -1L) {
             getSongsWithNoGenre()
-        } else songRepository.songs(makeGenreSongCursor(genreId))
+        } else Spoken.musicOnly(songRepository.songs(makeGenreSongCursor(genreId)))
     }
 
     override fun song(genreId: Long): Song {
@@ -118,7 +119,7 @@ class RealGenreRepository(
     private fun getSongsWithNoGenre(): List<Song> {
         val selection =
             BaseColumns._ID + " NOT IN " + "(SELECT " + Genres.Members.AUDIO_ID + " FROM audio_genres_map)"
-        return songRepository.songs(songRepository.makeSongCursor(selection, null))
+        return Spoken.musicOnly(songRepository.songs(songRepository.makeSongCursor(selection, null)))
     }
 
     private fun makeGenreSongCursor(genreId: Long): Cursor? {

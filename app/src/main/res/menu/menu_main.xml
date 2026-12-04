@@ -93,6 +93,11 @@
         app:showAsAction="never" />
     <item
         android:orderInCategory="9"
+        android:id="@+id/action_spoken_library"
+        android:title="@string/spoken"
+        app:showAsAction="never" />
+    <item
+        android:orderInCategory="9"
         android:id="@+id/action_radio"
         android:title="@string/radio"
         app:showAsAction="never" />

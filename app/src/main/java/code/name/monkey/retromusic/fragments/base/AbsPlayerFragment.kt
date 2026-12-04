@@ -37,6 +37,8 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.navigation.findNavController
 import androidx.navigation.navOptions
 import androidx.viewpager.widget.ViewPager
+import code.name.monkey.retromusic.spoken.showChapters
+import code.name.monkey.retromusic.spoken.toggleSpoken
 import code.name.monkey.retromusic.tags.TagsCommentsDialog
 import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.EXTRA_ALBUM_ID
@@ -165,6 +167,16 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
                 val intent = Intent(activity, SongTagEditorActivity::class.java)
                 intent.putExtra(AbsTagEditorActivity.EXTRA_ID, song.id)
                 startActivity(intent)
+                return true
+            }
+
+            R.id.action_chapters -> {
+                showChapters(song)
+                return true
+            }
+
+            R.id.action_spoken -> {
+                requireContext().toggleSpoken(song)
                 return true
             }
 

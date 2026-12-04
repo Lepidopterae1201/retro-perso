@@ -13,6 +13,7 @@
  */
 package code.name.monkey.retromusic.fragments.folder
 
+import code.name.monkey.retromusic.spoken.reloadLibrary
 import android.content.Context
 import android.media.MediaScannerConnection
 import android.os.Bundle
@@ -36,6 +37,7 @@ import androidx.loader.content.Loader
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import code.name.monkey.retromusic.spoken.Spoken
 import code.name.monkey.appthemehelper.ThemeStore.Companion.accentColor
 import code.name.monkey.appthemehelper.common.ATHToolbarActivity
 import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
@@ -220,6 +222,10 @@ class FoldersFragment : AbsMainActivityFragment(R.layout.fragment_folder),
         val popupMenu = PopupMenu(requireActivity(), view)
         if (file.isDirectory) {
             popupMenu.inflate(R.menu.menu_item_directory)
+            val folder = file.path
+            if (folder in Spoken.folders) {
+                popupMenu.menu.findItem(R.id.action_spoken).setTitle(R.string.unmark_spoken)
+            }
             popupMenu.setOnMenuItemClickListener { item: MenuItem ->
                 when (val itemId = item.itemId) {
                     R.id.action_play_next, R.id.action_add_to_current_playing, R.id.action_add_to_playlist, R.id.action_delete_from_device -> {
@@ -237,6 +243,16 @@ class FoldersFragment : AbsMainActivityFragment(R.layout.fragment_folder),
                                 }
                             }
                         }
+                        return@setOnMenuItemClickListener true
+                    }
+
+                    R.id.action_spoken -> {
+                        Spoken.toggleFolder(folder)
+                        requireContext().reloadLibrary()
+                        showToast(
+                            if (folder in Spoken.folders) R.string.marked_spoken
+                            else R.string.unmarked_spoken
+                        )
                         return@setOnMenuItemClickListener true
                     }
 
@@ -264,7 +280,7 @@ class FoldersFragment : AbsMainActivityFragment(R.layout.fragment_folder),
             popupMenu.inflate(R.menu.menu_item_file)
             popupMenu.setOnMenuItemClickListener { item: MenuItem ->
                 when (val itemId = item.itemId) {
-                    R.id.action_play_next, R.id.action_add_to_current_playing, R.id.action_add_to_playlist, R.id.action_go_to_album, R.id.action_go_to_artist, R.id.action_share, R.id.action_tag_editor, R.id.action_cut, R.id.action_tags_comments, R.id.action_details, R.id.action_set_as_ringtone, R.id.action_delete_from_device -> {
+                    R.id.action_play_next, R.id.action_add_to_current_playing, R.id.action_add_to_playlist, R.id.action_go_to_album, R.id.action_go_to_artist, R.id.action_share, R.id.action_tag_editor, R.id.action_spoken, R.id.action_cut, R.id.action_tags_comments, R.id.action_details, R.id.action_set_as_ringtone, R.id.action_delete_from_device -> {
                         lifecycleScope.launch(Dispatchers.IO) {
                             listSongs(
                                 requireContext(),

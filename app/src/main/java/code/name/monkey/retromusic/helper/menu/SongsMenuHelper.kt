@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.helper.menu
 
+import code.name.monkey.retromusic.spoken.toggleSpoken
 import android.content.Intent
 import androidx.fragment.app.FragmentActivity
 import code.name.monkey.retromusic.R
@@ -55,6 +56,10 @@ object SongsMenuHelper : KoinComponent {
                             .show(activity.supportFragmentManager, "ADD_PLAYLIST")
                     }
                 }
+                return true
+            }
+            R.id.action_spoken -> {
+                activity.toggleSpoken(songs)
                 return true
             }
             R.id.action_batch_edit -> {

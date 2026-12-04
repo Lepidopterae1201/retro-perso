@@ -2,6 +2,7 @@ package code.name.monkey.retromusic.helper
 
 import android.content.Context
 import android.os.Environment
+import code.name.monkey.retromusic.spoken.Spoken
 import code.name.monkey.retromusic.BuildConfig
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.db.PlaylistEntity
@@ -50,6 +51,9 @@ object BackupHelper : KoinComponent {
         val radio = File(context.cacheDir, RADIO_FILE)
         radio.writeText(RadioFavourites.export())
         zipItems.add(ZipItem(radio.absolutePath, RADIO_FILE))
+        val spoken = File(context.cacheDir, SPOKEN_FILE)
+        spoken.writeText(Spoken.export())
+        zipItems.add(ZipItem(spoken.absolutePath, SPOKEN_FILE))
         zipAll(context, zipItems, backupFile)
         // Clean Cache Playlist Directory
         File(context.filesDir, PLAYLISTS_PATH).deleteRecursively()
@@ -158,6 +162,8 @@ object BackupHelper : KoinComponent {
                     if (entry.name == ANNOTATIONS_FILE) {
                         // Always restored: merging never removes anything.
                         tagRepository.importJson(it.readBytes().decodeToString())
+                    } else if (entry.name == SPOKEN_FILE) {
+                        Spoken.restore(it.readBytes().decodeToString())
                     } else if (entry.name == RADIO_FILE) {
                         RadioFavourites.restore(it.readBytes().decodeToString())
                     } else if (entry.name.startsWith(LYRICS_PATH.child(""))) {
@@ -282,6 +288,7 @@ object BackupHelper : KoinComponent {
     const val APPEND_EXTENSION = ".$BACKUP_EXTENSION"
     private const val ANNOTATIONS_FILE = "annotations.json"
     private const val RADIO_FILE = "radio.json"
+    private const val SPOKEN_FILE = "spoken.json"
     private const val LYRICS_PATH = "lyrics"
     private const val PLAYLISTS_PATH = "Playlists"
     private const val SETTINGS_PATH = "prefs"

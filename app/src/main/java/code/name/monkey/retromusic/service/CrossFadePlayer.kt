@@ -8,6 +8,7 @@ import android.media.PlaybackParams
 import android.net.Uri
 import android.os.PowerManager
 import androidx.core.net.toUri
+import code.name.monkey.retromusic.spoken.Spoken
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.extensions.uri
@@ -17,7 +18,6 @@ import code.name.monkey.retromusic.service.AudioFader.Companion.createFadeAnimat
 import code.name.monkey.retromusic.service.playback.Playback.PlaybackCallbacks
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackPitch
-import code.name.monkey.retromusic.util.PreferenceUtil.playbackSpeed
 import code.name.monkey.retromusic.util.logE
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -383,7 +383,7 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
                     .build()
             )
             player.playbackParams =
-                PlaybackParams().setSpeed(playbackSpeed).setPitch(playbackPitch)
+                PlaybackParams().setSpeed(Spoken.currentSpeed).setPitch(playbackPitch)
 
             player.setOnPreparedListener {
                 player.setOnPreparedListener(null)

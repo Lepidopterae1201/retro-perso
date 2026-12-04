@@ -200,6 +200,7 @@ abstract class AbsRecyclerViewFragment<A : RecyclerView.Adapter<*>, LM : Recycle
         when (item.itemId) {
             R.id.action_statistics -> findNavController().navigate(R.id.statisticsFragment)
             R.id.action_radio -> findNavController().navigate(R.id.radioFragment)
+            R.id.action_spoken_library -> findNavController().navigate(R.id.spokenFragment)
             R.id.action_settings -> findNavController().navigate(
                 R.id.settings_fragment,
                 null,

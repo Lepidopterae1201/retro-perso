@@ -29,7 +29,7 @@ class TagRepository(
     private suspend fun <T> synced(block: suspend (songs: List<Song>) -> T): T =
         withContext(Dispatchers.IO) {
             mutex.withLock {
-                val songs = songRepository.songs()
+                val songs = songRepository.allAudio()
                 relink(songs)
                 block(songs)
             }

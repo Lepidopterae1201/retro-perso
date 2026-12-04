@@ -14,6 +14,7 @@
 
 package code.name.monkey.retromusic.repository
 
+import code.name.monkey.retromusic.spoken.Spoken
 import android.provider.MediaStore.Audio.AudioColumns
 import code.name.monkey.retromusic.helper.SortOrder
 import code.name.monkey.retromusic.model.Album
@@ -81,7 +82,7 @@ class RealAlbumRepository(private val songRepository: RealSongRepository) :
         songs: List<Song>,
         sorted: Boolean = true
     ): List<Album> {
-        val grouped = songs.groupBy { it.albumId }.map { Album(it.key, it.value) }
+        val grouped = Spoken.musicOnly(songs).groupBy { it.albumId }.map { Album(it.key, it.value) }
         if (!sorted) return grouped
         val collator = Collator.getInstance()
         return when (PreferenceUtil.albumSortOrder) {

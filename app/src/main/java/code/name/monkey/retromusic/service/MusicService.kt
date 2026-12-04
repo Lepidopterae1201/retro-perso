@@ -56,6 +56,7 @@ import androidx.core.os.BundleCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.media.MediaBrowserServiceCompat
 import androidx.preference.PreferenceManager
+import code.name.monkey.retromusic.spoken.Spoken
 import code.name.monkey.retromusic.tags.TagRepository
 import org.koin.java.KoinJavaComponent.get
 import code.name.monkey.appthemehelper.util.VersionUtils
@@ -105,7 +106,6 @@ import code.name.monkey.retromusic.util.PreferenceUtil.isHeadsetPlugged
 import code.name.monkey.retromusic.util.PreferenceUtil.isLockScreen
 import code.name.monkey.retromusic.util.PreferenceUtil.isPauseOnZeroVolume
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackPitch
-import code.name.monkey.retromusic.util.PreferenceUtil.playbackSpeed
 import code.name.monkey.retromusic.util.PreferenceUtil.registerOnSharedPreferenceChangedListener
 import code.name.monkey.retromusic.util.PreferenceUtil.unregisterOnSharedPreferenceChangedListener
 import code.name.monkey.retromusic.volume.AudioVolumeObserver
@@ -114,6 +114,7 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.target.Target
 import com.bumptech.glide.request.transition.Transition
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.Default
 import kotlinx.coroutines.Dispatchers.IO
@@ -266,6 +267,10 @@ class MusicService : MediaBrowserServiceCompat(),
     @JvmField
     var shuffleMode = 0
     private val songPlayCountHelper = SongPlayCountHelper()
+
+    // The song the player holds; the queue position may already point elsewhere.
+    private var loadedSong: Song? = null
+    private var spotKeeper: Job? = null
 
     private val bluetoothReceiver: BroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -680,7 +685,7 @@ class MusicService : MediaBrowserServiceCompat(),
         when (key) {
             PLAYBACK_SPEED, PLAYBACK_PITCH -> {
                 updateMediaSessionPlaybackState()
-                playbackManager.setPlaybackSpeedPitch(playbackSpeed, playbackPitch)
+                playbackManager.setPlaybackSpeedPitch(Spoken.currentSpeed, playbackPitch)
             }
 
             CROSS_FADE_DURATION -> {
@@ -731,6 +736,7 @@ class MusicService : MediaBrowserServiceCompat(),
 
     override fun onTrackEnded() {
         acquireWakeLock()
+        forgetSpot()
         // if there is a timer finished, don't continue
         if (pendingQuit
             || (repeatMode == REPEAT_MODE_NONE && isLastTrack)
@@ -764,7 +770,9 @@ class MusicService : MediaBrowserServiceCompat(),
                 quit()
             }
         } else {
+            forgetSpot()
             position = nextPosition
+            loaded()
             prepareNextImpl()
             notifyChange(META_CHANGED)
         }
@@ -810,6 +818,9 @@ class MusicService : MediaBrowserServiceCompat(),
     fun openTrackAndPrepareNextAt(position: Int, completion: (success: Boolean) -> Unit) {
         this.position = position
         openCurrent { success ->
+            if (success) {
+                loaded()
+            }
             completion(success)
             if (success) {
                 prepareNextImpl()
@@ -849,6 +860,8 @@ class MusicService : MediaBrowserServiceCompat(),
     }
 
     fun playSongAt(position: Int) {
+        // Read now, on the caller's thread: the player refuses to be read from another one.
+        keepSpot()
         // Every chromecast method needs to run on main thread or you are greeted with IllegalStateException
         // So it will use Main dispatcher
         // And by using Default dispatcher for local playback we are reduce the burden of main thread
@@ -1009,6 +1022,37 @@ class MusicService : MediaBrowserServiceCompat(),
         uiThreadHandler?.post(runnable!!)
     }
 
+    /** Resumes spoken audio where it was left and gives it its own speed. */
+    private fun loaded() {
+        val song = currentSong
+        loadedSong = song
+        Spoken.playing = Spoken.isSpoken(song)
+        applySpeed()
+        if (Spoken.playing) {
+            val spot = Spoken.position(song)
+            if (spot > 0) seek(spot.toInt())
+        }
+    }
+
+    fun applySpeed() {
+        playbackManager.setPlaybackSpeedPitch(Spoken.currentSpeed, playbackPitch)
+        updateMediaSessionPlaybackState()
+    }
+
+    private fun keepSpot() {
+        val song = loadedSong ?: return
+        if (Spoken.playing) {
+            // Negative: the player cannot say, which must not erase what was kept.
+            val position = runCatching { songProgressMillis }.getOrDefault(-1)
+            if (position >= 0) Spoken.keep(song, position.toLong())
+        }
+    }
+
+    /** Played to the end: it will start from the beginning next time. */
+    private fun forgetSpot() {
+        loadedSong?.let { if (Spoken.playing) Spoken.forget(it) }
+    }
+
     fun savePositionInTrack() {
         PreferenceManager.getDefaultSharedPreferences(this).edit {
             putInt(SAVED_POSITION_IN_TRACK, songProgressMillis)
@@ -1056,7 +1100,7 @@ class MusicService : MediaBrowserServiceCompat(),
             .setState(
                 if (isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
                 songProgressMillis.toLong(),
-                playbackSpeed
+                Spoken.currentSpeed
             )
         setCustomAction(stateBuilder)
         mediaSession?.setPlaybackState(stateBuilder.build())
@@ -1141,7 +1185,7 @@ class MusicService : MediaBrowserServiceCompat(),
     private fun recordListen() {
         val song = songPlayCountHelper.takeListen() ?: return
         // Guests' songs stay out of the host's history and statistics.
-        if (song.isJamGuestSong) return
+        if (song.isJamGuestSong || Spoken.isSpoken(song)) return
         // Own scope: must finish even if the service is being destroyed.
         CoroutineScope(IO).launch { get<TagRepository>(TagRepository::class.java).recordListen(song) }
     }
@@ -1153,6 +1197,18 @@ class MusicService : MediaBrowserServiceCompat(),
                 val isPlaying = isPlaying
                 if (!isPlaying && songProgressMillis > 0) {
                     savePositionInTrack()
+                }
+                spotKeeper?.cancel()
+                if (isPlaying) {
+                    // Kept often, in case the app is killed.
+                    spotKeeper = serviceScope.launch(Main) {
+                        while (true) {
+                            delay(5000)
+                            keepSpot()
+                        }
+                    }
+                } else if (songProgressMillis > 0) {
+                    keepSpot()
                 }
                 songPlayCountHelper.notifyPlayStateChanged(isPlaying)
                 if (!isPlaying) recordListen()
@@ -1184,12 +1240,13 @@ class MusicService : MediaBrowserServiceCompat(),
                 val playing = isPlaying
                 serviceScope.launch(IO) {
                     val currentSong = currentSong
-                    if (!currentSong.isJamGuestSong) {
+                    if (!currentSong.isJamGuestSong && !Spoken.isSpoken(currentSong)) {
                         HistoryStore.getInstance(this@MusicService).addSongId(currentSong.id)
                     }
                     recordListen()
                     if (songPlayCountHelper.shouldBumpPlayCount() &&
-                        !songPlayCountHelper.song.isJamGuestSong
+                        !songPlayCountHelper.song.isJamGuestSong &&
+                        !Spoken.isSpoken(songPlayCountHelper.song)
                     ) {
                         SongPlayCountStore.getInstance(this@MusicService)
                             .bumpPlayCount(songPlayCountHelper.song.id)
@@ -1300,7 +1357,9 @@ class MusicService : MediaBrowserServiceCompat(),
         }
         val shuffleMode = intent.getIntExtra(INTENT_EXTRA_SHUFFLE_MODE, getShuffleMode())
         if (playlist != null) {
-            val playlistSongs = playlist.songs()
+            val playlistSongs = playlist.songs().let {
+                if (shuffleMode == SHUFFLE_MODE_SHUFFLE) Spoken.forShuffle(it) else it
+            }
             if (playlistSongs.isNotEmpty()) {
                 if (shuffleMode == SHUFFLE_MODE_SHUFFLE) {
                     val startPosition = Random().nextInt(playlistSongs.size)

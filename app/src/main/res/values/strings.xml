@@ -663,4 +663,17 @@
     <string name="radio_search_failed">Search impossible. Check the connection.</string>
     <string name="radio_failed">This station cannot be played</string>
     <string name="radio_stop">Stop the radio</string>
+    <string name="mark_spoken">Mark as audiobooks or podcasts</string>
+    <string name="unmark_spoken">No longer audiobooks or podcasts</string>
+    <string name="marked_spoken">Position and speed will be remembered for this folder</string>
+    <string name="unmarked_spoken">This folder is music again</string>
+    <string name="chapters">Chapters</string>
+    <string name="no_chapters">This file has no chapters</string>
+    <string name="chapter_number">Chapter %d</string>
+    <string name="spoken">Audiobooks and podcasts</string>
+    <string name="toggle_spoken">Audiobook / podcast: add or remove</string>
+    <string name="added_spoken">Added to audiobooks and podcasts</string>
+    <string name="removed_spoken">Removed from audiobooks and podcasts</string>
+    <string name="spoken_resume">%1$s of %2$s</string>
+    <string name="spoken_empty">Nothing here yet. Open a song’s menu and choose “Audiobook / podcast”.</string>
 </resources>

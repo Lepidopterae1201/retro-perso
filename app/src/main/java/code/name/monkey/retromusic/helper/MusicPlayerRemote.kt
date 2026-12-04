@@ -23,6 +23,7 @@ import android.os.IBinder
 import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import code.name.monkey.retromusic.spoken.Spoken
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.Song
@@ -216,12 +217,13 @@ object MusicPlayerRemote : KoinComponent {
 
     @JvmStatic
     fun openAndShuffleQueue(queue: List<Song>, startPlaying: Boolean) {
+        val songs = Spoken.forShuffle(queue)
         var startPosition = 0
-        if (queue.isNotEmpty()) {
-            startPosition = Random().nextInt(queue.size)
+        if (songs.isNotEmpty()) {
+            startPosition = Random().nextInt(songs.size)
         }
 
-        doOpenQueue(queue, startPosition, startPlaying, MusicService.SHUFFLE_MODE_SHUFFLE)
+        doOpenQueue(songs, startPosition, startPlaying, MusicService.SHUFFLE_MODE_SHUFFLE)
     }
 
     @JvmStatic
