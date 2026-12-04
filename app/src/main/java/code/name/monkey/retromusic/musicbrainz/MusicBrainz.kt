@@ -11,6 +11,7 @@ import org.json.JSONObject
 object MusicBrainz {
 
     private const val AGENT = "RetroPerso/1.0 ( https://github.com/Lepidopterae1201/retro-perso )"
+    private const val ATTEMPTS = 5
 
     private val client by lazy {
         OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
@@ -27,21 +28,28 @@ object MusicBrainz {
         }
     }
 
-    /** Blocking: call off the main thread. */
+    /** Blocking: call off the main thread. A busy server (503) is asked again. */
     @Synchronized
     fun search(kind: String, query: String): String {
-        val wait = last + 1100 - System.currentTimeMillis()
-        if (wait > 0) Thread.sleep(wait)
-        last = System.currentTimeMillis()
         val url = "https://musicbrainz.org/ws/2/$kind".toHttpUrl().newBuilder()
             .addQueryParameter("query", query)
             .addQueryParameter("fmt", "json")
             .addQueryParameter("limit", "20")
             .build()
         val request = Request.Builder().url(url).header("User-Agent", AGENT).build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            return response.body?.string().orEmpty()
+        var attempt = 1
+        while (true) {
+            // Longer pauses after each refusal.
+            val wait = last + 1100L * attempt - System.currentTimeMillis()
+            if (wait > 0) Thread.sleep(wait)
+            last = System.currentTimeMillis()
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) return response.body?.string().orEmpty()
+                if (response.code != 503 || attempt == ATTEMPTS) {
+                    throw IOException("HTTP ${response.code}")
+                }
+            }
+            attempt++
         }
     }
 }
