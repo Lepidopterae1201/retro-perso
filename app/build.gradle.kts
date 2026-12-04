@@ -177,6 +177,7 @@ dependencies {
     implementation(libs.tankery.circularSeekBar)
 
     implementation(libs.androidx.exoplayer)
+    implementation(libs.androidx.exoplayer.hls)
 
     testImplementation("junit:junit:4.13.2")
     // Real JSON classes: the Android ones are stubs in unit tests.

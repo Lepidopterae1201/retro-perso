@@ -33,6 +33,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
+import code.name.monkey.retromusic.extensions.applyAccent
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.FragmentJamBinding
 import code.name.monkey.retromusic.db.toSongs
@@ -80,6 +81,7 @@ class JamFragment : AbsMainActivityFragment(R.layout.fragment_jam) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentJamBinding.bind(view)
+        binding.root.applyAccent()
         shownLink = null
         lastMessage = -1
         mainActivity.setSupportActionBar(binding.toolbar)

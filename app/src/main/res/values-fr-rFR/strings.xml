@@ -626,4 +626,17 @@
     <string name="cut_failed">Le morceau n’a pas pu être découpé.</string>
     <string name="cut_unsupported">Seuls les MP3 et M4A peuvent être découpés.</string>
     <string name="cut_pause">Pause</string>
+    <string name="radio">Radio</string>
+    <string name="radio_name">Nom de la station</string>
+    <string name="radio_genre">Genre (jazz, news…)</string>
+    <string name="radio_country">Pays</string>
+    <string name="radio_search">Rechercher</string>
+    <string name="radio_favourites">Stations favorites</string>
+    <string name="radio_results">Résultats</string>
+    <string name="radio_no_favourite">Pas encore de favori. Cherchez une station et touchez son cœur.</string>
+    <string name="radio_no_result">Aucune station trouvée</string>
+    <string name="radio_unknown_country">Choisissez un pays dans la liste</string>
+    <string name="radio_search_failed">Recherche impossible. Vérifiez la connexion.</string>
+    <string name="radio_failed">Impossible de lire cette station</string>
+    <string name="radio_stop">Arrêter la radio</string>
 </resources>

@@ -80,6 +80,10 @@
         android:name="code.name.monkey.retromusic.tags.StatisticsFragment" />
 
     <fragment
+        android:id="@+id/radioFragment"
+        android:name="code.name.monkey.retromusic.radio.RadioFragment" />
+
+    <fragment
         android:id="@+id/jamFragment"
         android:name="code.name.monkey.retromusic.jam.JamFragment" />
 

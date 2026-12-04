@@ -92,6 +92,11 @@
         android:title="@string/action_settings"
         app:showAsAction="never" />
     <item
+        android:orderInCategory="9"
+        android:id="@+id/action_radio"
+        android:title="@string/radio"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_cast"
         android:title="@string/action_cast"
         app:actionProviderClass="androidx.mediarouter.app.MediaRouteActionProvider"

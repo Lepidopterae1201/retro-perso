@@ -11,6 +11,7 @@ import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
+import code.name.monkey.retromusic.extensions.applyAccent
 import code.name.monkey.retromusic.EXTRA_SONG
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.DialogTagsCommentsBinding
@@ -63,7 +64,7 @@ class TagsCommentsDialog : DialogFragment() {
         showArtists()
         refresh()
         return materialDialog(R.string.action_tags_comments)
-            .setView(binding.root)
+            .setView(binding.root.also { it.applyAccent() })
             .setPositiveButton(android.R.string.ok, null)
             .create()
             .colorButtons()

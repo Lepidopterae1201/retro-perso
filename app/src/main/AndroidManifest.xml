@@ -343,6 +343,10 @@
 
         <!-- Local web server for the guests of a Jam -->
         <service
+            android:name=".radio.RadioService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <service
             android:name=".jam.JamService"
             android:exported="false"
             android:foregroundServiceType="specialUse">

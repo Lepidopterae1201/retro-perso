@@ -11,6 +11,7 @@ import code.name.monkey.retromusic.extensions.zipOutputStream
 import code.name.monkey.retromusic.helper.BackupContent.*
 import code.name.monkey.retromusic.lyricsonline.SavedLyrics
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.radio.RadioFavourites
 import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.tags.TagRepository
@@ -46,6 +47,9 @@ object BackupHelper : KoinComponent {
         annotations.writeText(tagRepository.exportJson())
         zipItems.add(ZipItem(annotations.absolutePath, ANNOTATIONS_FILE))
         zipItems.addAll(SavedLyrics.all().map { ZipItem(it.absolutePath, LYRICS_PATH.child(it.name)) })
+        val radio = File(context.cacheDir, RADIO_FILE)
+        radio.writeText(RadioFavourites.export())
+        zipItems.add(ZipItem(radio.absolutePath, RADIO_FILE))
         zipAll(context, zipItems, backupFile)
         // Clean Cache Playlist Directory
         File(context.filesDir, PLAYLISTS_PATH).deleteRecursively()
@@ -154,6 +158,8 @@ object BackupHelper : KoinComponent {
                     if (entry.name == ANNOTATIONS_FILE) {
                         // Always restored: merging never removes anything.
                         tagRepository.importJson(it.readBytes().decodeToString())
+                    } else if (entry.name == RADIO_FILE) {
+                        RadioFavourites.restore(it.readBytes().decodeToString())
                     } else if (entry.name.startsWith(LYRICS_PATH.child(""))) {
                         SavedLyrics.restore(entry.getFileName(), it)
                     } else if (entry.isPlaylistEntry() && contents.contains(PLAYLISTS)) {
@@ -275,6 +281,7 @@ object BackupHelper : KoinComponent {
     const val BACKUP_EXTENSION = "rmbak"
     const val APPEND_EXTENSION = ".$BACKUP_EXTENSION"
     private const val ANNOTATIONS_FILE = "annotations.json"
+    private const val RADIO_FILE = "radio.json"
     private const val LYRICS_PATH = "lyrics"
     private const val PLAYLISTS_PATH = "Playlists"
     private const val SETTINGS_PATH = "prefs"

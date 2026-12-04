@@ -650,4 +650,17 @@
     <string name="cut_unsupported">Only MP3 and M4A songs can be cut.</string>
     <string name="cut_pause">Pause</string>
     <string name="cut_heard">%1$s / %2$s</string>
+    <string name="radio">Radio</string>
+    <string name="radio_name">Station name</string>
+    <string name="radio_genre">Genre (jazz, news…)</string>
+    <string name="radio_country">Country</string>
+    <string name="radio_search">Search</string>
+    <string name="radio_favourites">Favourite stations</string>
+    <string name="radio_results">Results</string>
+    <string name="radio_no_favourite">No favourite yet. Search for a station and tap its heart.</string>
+    <string name="radio_no_result">No station found</string>
+    <string name="radio_unknown_country">Choose a country from the list</string>
+    <string name="radio_search_failed">Search impossible. Check the connection.</string>
+    <string name="radio_failed">This station cannot be played</string>
+    <string name="radio_stop">Stop the radio</string>
 </resources>

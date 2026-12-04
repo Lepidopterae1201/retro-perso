@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import code.name.monkey.retromusic.extensions.applyAccent
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.base.AbsThemeActivity
 import code.name.monkey.retromusic.databinding.ActivityCutBinding
@@ -68,6 +69,7 @@ class CutActivity : AbsThemeActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityCutBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applyAccent()
         binding.toolbar.setNavigationOnClickListener { finish() }
 
         song = songRepository.song(intent.getLongExtra(EXTRA_SONG, -1))
